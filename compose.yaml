@@ -74,6 +74,12 @@ services:
   worker:
     <<: *app
     stop_grace_period: 45s
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/').then(r=>process.exit(r.ok?0:1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
     command: ["node","apps/worker/dist/main.js"]
 
   mailpit:
