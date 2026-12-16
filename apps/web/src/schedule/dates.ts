@@ -15,14 +15,6 @@ export function candidates(value: string, zone: string): DateTime[] {
   return local.getPossibleOffsets().sort((a, b) => a.toMillis() - b.toMillis())
 }
 
-export function monthDays(day: DateTime): DateTime[] {
-  const first = day.startOf('month').startOf('week')
-  const last = day.endOf('month').endOf('week').startOf('day')
-  const days = []
-  for (let d = first; d <= last; d = d.plus({ days: 1 })) days.push(d)
-  return days
-}
-
 export function zoneLabel(zone: string): string {
   const names: Record<string, string> = {
     'Asia/Shanghai': '北京时间',

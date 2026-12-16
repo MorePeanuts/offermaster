@@ -1,8 +1,8 @@
 import { targetMs } from '@offermaster/domain'
 import { useMemo, useState } from 'react'
-import { Button, Checkbox, Input, InputNumber, Modal, Segmented, Select, Switch } from 'antd'
+import { Alert, Button, Checkbox, Input, InputNumber, Modal, Segmented, Select, Switch } from 'antd'
 import { CalendarPicker, confirmPicker, pickerValue, ZoneSelect } from '../controls'
-import { AlarmClock, CalendarPlus, Check, ExternalLink, Plus, TriangleAlert } from 'lucide-react'
+import { AlarmClock, CalendarPlus, Check, ExternalLink, Plus } from 'lucide-react'
 import type { Activity } from '@offermaster/contracts'
 import type { EditorProps } from '../props'
 import { candidates, zoneLabel } from './dates'
@@ -358,10 +358,7 @@ export function ActivityEditor(props: EditorProps) {
             </div>
           )}
           {warnings.map((w, i) => (
-            <div className="sc-warn" key={i}>
-              <TriangleAlert size={15} />
-              {w}
-            </div>
+            <Alert key={i} type="warning" showIcon title={w} />
           ))}
           {form.status === 'pending' ? (
             <>
@@ -420,11 +417,7 @@ export function ActivityEditor(props: EditorProps) {
           </label>
         </div>
         <div className="sc-split sc-footer">
-          {error && (
-            <div role="alert" className="sc-warn">
-              {error}
-            </div>
-          )}
+          {error && <Alert type="error" showIcon title={error} />}
           <div className="sc-wrap">
             {activity && (
               <Button
@@ -437,10 +430,16 @@ export function ActivityEditor(props: EditorProps) {
               </Button>
             )}
             {activity && /^https?:\/\//i.test(activity.url) && (
-              <a className="sc-link" href={activity.url} target="_blank" rel="noreferrer">
+              <Button
+                type="link"
+                className="sc-link"
+                href={activity.url}
+                target="_blank"
+                rel="noreferrer"
+              >
                 <ExternalLink size={15} />
                 打开链接
-              </a>
+              </Button>
             )}
           </div>
           <div className="sc-wrap">

@@ -83,7 +83,7 @@ test('table edits persist and a batch action only affects selected applications'
     await expect(panel).toHaveAccessibleName('申请详情')
     await button('关闭').click()
   }
-  await button('表格').click()
+  await page.getByRole('radiogroup', { name: '申请视图' }).getByText('表格').click()
   const role = page.getByLabel('南景集团 职位')
   await role.fill('产品经理')
   await role.press('Enter')
@@ -150,4 +150,47 @@ test('saved filters omit free text and stay local to the account', async ({ page
   await button('筛选').click()
   await expect(button('保存筛选')).toBeEnabled()
   await expect(filter).toHaveCount(0)
+})
+
+test('表格排序和更改显示列后仍选中原申请', async ({ page }) => {
+  for (const company of ['Alpha', 'Beta']) {
+    const res = await page.request.post('/api/apps', { data: { ...emptyDraft(), company } })
+    expect(res.ok()).toBe(true)
+  }
+  await page.reload()
+  await page.getByRole('radiogroup', { name: '申请视图' }).getByText('表格').click()
+  await page.getByLabel('选择 Alpha').check()
+  const header = page.getByRole('columnheader', { name: /公司/ })
+  await header.click()
+  await expect(header).toHaveAttribute('aria-sort', 'ascending')
+  await header.click()
+  await expect(header).toHaveAttribute('aria-sort', 'descending')
+  await expect(page.getByRole('button', { name: /^(Alpha|Beta)$/ }).first()).toHaveText('Beta')
+  await page.getByRole('button', { name: '列显示' }).click()
+  await page.getByRole('checkbox', { name: '地点', exact: true }).check()
+  await page.getByRole('heading', { name: '求职申请' }).click()
+  await expect(page.getByLabel('Alpha 地点')).toBeAttached()
+  await expect(page.getByLabel('选择 Alpha')).toBeChecked()
+  await expect(page.getByLabel('选择 Beta')).not.toBeChecked()
+  await expect(page.getByRole('checkbox', { name: '地点', exact: true })).toBeHidden()
+  await page.screenshot({ path: test.info().outputPath('table.png') })
+})
+
+test('全局搜索进入申请，编辑时 Esc 返回详情，再按一次关闭', async ({ page }) => {
+  const res = await page.request.post('/api/apps', {
+    data: { ...emptyDraft(), company: '明远数据', role: '数据工程师' },
+  })
+  expect(res.ok()).toBe(true)
+  await page.reload()
+  await page.getByRole('button', { name: '全局搜索' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('全部申请关键词').fill('明远')
+  await dialog.getByRole('button', { name: /明远数据/ }).click()
+  await dialog.getByRole('button', { name: '编辑', exact: true }).click()
+  await dialog.getByLabel('岗位').fill('未保存的修改')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveAccessibleName('申请详情')
+  await expect(dialog).toContainText('数据工程师')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
 })

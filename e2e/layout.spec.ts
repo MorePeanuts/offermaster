@@ -22,13 +22,27 @@ test('顶部导航在窄屏可用，申请弹窗始终居中，长表单操作�
     [390, 690],
   ]) {
     await page.setViewportSize({ width, height })
-    await expect(nav.getByRole('button')).toHaveCount(4)
-    await expect(nav.getByRole('button', { name: '设置' })).toBeInViewport()
+    await expect(nav.getByRole('menuitem')).toHaveCount(4)
+    await expect(nav.getByRole('menuitem', { name: '设置' })).toBeInViewport({ ratio: 1 })
+    const rows = await nav
+      .getByRole('menuitem')
+      .evaluateAll((items) => items.map((item) => item.getBoundingClientRect().top))
+    expect(new Set(rows).size).toBe(1)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      width,
+    )
     await header.getByRole('button', { name: '新增申请' }).click()
     await expect(dialog).toBeVisible()
     await expect(dialog.getByLabel('公司 / 申请名称')).toBeFocused()
+    await dialog.evaluate(async (node) => {
+      await Promise.allSettled(node.getAnimations().map((a) => a.finished))
+    })
     if (width === 1252) await page.screenshot({ path: test.info().outputPath('application.png') })
     await dialog.getByText('更多信息').click()
+    await expect(dialog.getByLabel('投递链接')).toBeVisible()
+    await dialog.evaluate(async (node) => {
+      await Promise.allSettled(node.getAnimations({ subtree: true }).map((a) => a.finished))
+    })
     const bounds = await dialog.boundingBox()
     if (!bounds) throw Error('未找到申请弹窗')
     expect(bounds.x).toBeGreaterThan(0)
@@ -96,4 +110,28 @@ test('工作台的时间和操作列在有额外按钮和冲突提示时保持�
       expect(Math.max(...offsets) - Math.min(...offsets)).toBeLessThan(1)
     }
   }
+})
+
+test('日历从周一开始，跨月后完整显示日期并能返回今天', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('menuitem', { name: '日历' }).click()
+  const now = DateTime.now().setZone('Asia/Shanghai')
+  await page.getByRole('button', { name: '下个月' }).click()
+  const month = now.plus({ months: 1 })
+  const cells = page.getByRole('button', { name: /^\d{4}-\d{2}-\d{2}，0 项日程$/ })
+  await expect(cells.first()).toHaveAccessibleName(
+    month.startOf('month').startOf('week').toISODate() + '，0 项日程',
+  )
+  const dates = await cells.evaluateAll((list) =>
+    list.map((el) => el.getAttribute('aria-label')!.slice(0, 10)),
+  )
+  expect(DateTime.fromISO(dates.at(-1)!).weekday).toBe(7)
+  expect(new Set(dates.filter((d) => d.startsWith(month.toFormat('yyyy-MM')))).size).toBe(
+    month.daysInMonth,
+  )
+  await page.getByRole('button', { name: '今天', exact: true }).click()
+  await expect(page.getByRole('button', { name: now.toISODate() + '，0 项日程' })).toHaveAttribute(
+    'aria-current',
+    'date',
+  )
 })

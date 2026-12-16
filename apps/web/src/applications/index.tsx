@@ -1,4 +1,4 @@
-import { Button, Input, Select } from 'antd'
+import { Button, Empty, Input, Segmented, Select, Tag } from 'antd'
 import { options } from '../controls'
 import { useEffect, useState } from 'react'
 import {
@@ -80,13 +80,21 @@ export function Applications(props: BoardProps) {
     (k) => filter[k as keyof Filter] !== initialFilter[k as keyof Filter],
   )
   const clear = () => setFilter(initialFilter)
+  const noResults =
+    apps.length > 0 && !filtered.length ? (
+      <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无符合条件的申请">
+        <Button type="link" onClick={clear}>
+          清空筛选
+        </Button>
+      </Empty>
+    ) : undefined
 
   return (
     <section className="om-apps">
       <header className="om-head">
         <div className="om-inline">
           <h1>求职申请</h1>
-          <span className="om-total">{filtered.length}</span>
+          <Tag variant="filled">{filtered.length}</Tag>
         </div>
         <div className="om-inline">
           <Button onClick={props.openImport}>
@@ -105,16 +113,16 @@ export function Applications(props: BoardProps) {
       </header>
 
       <div className="om-tools">
-        <div className="om-switch">
-          <Button type="text" aria-pressed={view === 'board'} onClick={() => setView('board')}>
-            <Columns3 size={15} />
-            看板
-          </Button>
-          <Button type="text" aria-pressed={view === 'table'} onClick={() => setView('table')}>
-            <Table2 size={15} />
-            表格
-          </Button>
-        </div>
+        <Segmented<'board' | 'table'>
+          className="om-switch"
+          aria-label="申请视图"
+          value={view}
+          onChange={setView}
+          options={[
+            { value: 'board', icon: <Columns3 size={15} />, label: '看板' },
+            { value: 'table', icon: <Table2 size={15} />, label: '表格' },
+          ]}
+        />
         <Input
           className="om-search"
           prefix={<Search size={16} />}
@@ -207,18 +215,13 @@ export function Applications(props: BoardProps) {
           </div>
         </div>
       )}
-      {apps.length > 0 && !filtered.length && (
-        <div className="om-no-results">
-          暂无符合条件的申请
-          <Button type="link" onClick={clear}>
-            清空筛选
-          </Button>
-        </div>
-      )}
       {view === 'board' ? (
-        <Lanes {...props} apps={filtered} show={show} add={add} />
+        <>
+          {noResults}
+          <Lanes {...props} apps={filtered} show={show} add={add} />
+        </>
       ) : (
-        <ApplicationTable {...props} apps={filtered} show={show} />
+        <ApplicationTable {...props} apps={filtered} show={show} emptyText={noResults} />
       )}
 
       {panel && (panel.kind === 'new' || detail) && (

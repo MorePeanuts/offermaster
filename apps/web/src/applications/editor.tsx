@@ -1,4 +1,4 @@
-import { Button, Input, Select } from 'antd'
+import { Alert, Button, Collapse, Input, Select } from 'antd'
 import { options, Suggestions } from '../controls'
 import { useState } from 'react'
 import {
@@ -159,45 +159,66 @@ export function Editor({ apps, initial, creating, busy, submit, cancel }: Props)
           />
         </label>
       </div>
-      <details className="om-more" open={!creating || undefined}>
-        <summary>更多信息</summary>
-        <div className="om-form-grid">
-          <label>
-            批次
-            <Input maxLength={500} value={d.batch} onChange={(e) => set('batch', e.target.value)} />
-          </label>
-          <label>
-            地点
-            <Input maxLength={500} value={d.city} onChange={(e) => set('city', e.target.value)} />
-          </label>
-          <label>
-            渠道
-            <Input
-              maxLength={500}
-              value={d.channel}
-              onChange={(e) => set('channel', e.target.value)}
-            />
-          </label>
-          <label>
-            标签
-            <Input
-              placeholder="用逗号分隔"
-              value={tags}
-              onChange={(e) => setTags(e.target.value)}
-            />
-          </label>
-          <label className="om-wide">
-            投递链接
-            <Input
-              maxLength={2048}
-              placeholder="https://"
-              value={d.url}
-              onChange={(e) => set('url', e.target.value)}
-            />
-          </label>
-        </div>
-        <ExtraFields type={d.type} fields={fields} change={setFields} />
-      </details>
+      <Collapse
+        className="om-more"
+        ghost
+        size="small"
+        defaultActiveKey={creating ? [] : ['details']}
+        items={[
+          {
+            key: 'details',
+            label: '更多信息',
+            children: (
+              <>
+                <div className="om-form-grid">
+                  <label>
+                    批次
+                    <Input
+                      maxLength={500}
+                      value={d.batch}
+                      onChange={(e) => set('batch', e.target.value)}
+                    />
+                  </label>
+                  <label>
+                    地点
+                    <Input
+                      maxLength={500}
+                      value={d.city}
+                      onChange={(e) => set('city', e.target.value)}
+                    />
+                  </label>
+                  <label>
+                    渠道
+                    <Input
+                      maxLength={500}
+                      value={d.channel}
+                      onChange={(e) => set('channel', e.target.value)}
+                    />
+                  </label>
+                  <label>
+                    标签
+                    <Input
+                      placeholder="用逗号分隔"
+                      value={tags}
+                      onChange={(e) => setTags(e.target.value)}
+                    />
+                  </label>
+                  <label className="om-wide">
+                    投递链接
+                    <Input
+                      maxLength={2048}
+                      placeholder="https://"
+                      value={d.url}
+                      onChange={(e) => set('url', e.target.value)}
+                    />
+                  </label>
+                </div>
+                <ExtraFields type={d.type} fields={fields} change={setFields} />
+              </>
+            ),
+          },
+        ]}
+      />
       <label>
         备注
         <Input.TextArea
@@ -209,7 +230,7 @@ export function Editor({ apps, initial, creating, busy, submit, cancel }: Props)
         />
       </label>
       <div className="om-submit">
-        {error && <div role="alert">{error}</div>}
+        {error && <Alert type="error" showIcon title={error} />}
         <Button htmlType="button" disabled={busy} onClick={cancel}>
           取消
         </Button>

@@ -2,7 +2,6 @@ import { DateTime } from 'luxon'
 import { describe, expect, it } from 'vitest'
 import { type Activity, type Application, emptyDraft } from '@offermaster/contracts'
 import { draftSchema } from '@offermaster/contracts'
-import { monthDays } from './dates'
 import { buildActivity, formValues } from './form'
 import { calendarFile } from './ical'
 import {
@@ -106,10 +105,6 @@ describe('工作台与月历', () => {
     expect(dateSpan(overnight, 'Asia/Tokyo')).toEqual(['2026-12-18', '2026-12-19'])
     expect(section(overnight, DateTime.fromISO(stamp('23:30')))).toBe('ongoing')
     expect(section(overnight, DateTime.fromISO(overnight.end!))).toBe('late')
-    const days = monthDays(DateTime.fromISO('2026-03-31', { zone: 'America/New_York' }))
-    expect(days[0].weekday).toBe(1)
-    expect(days.at(-1)?.weekday).toBe(7)
-    expect(new Set(days.filter((d) => d.month === 3).map((d) => d.day)).size).toBe(31)
   })
 
   it('重叠时长按真实交集，忽略接续、取消以及当前场次；无法推断结束时单独提示', () => {

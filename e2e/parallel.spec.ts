@@ -4,7 +4,8 @@ import { DateTime } from 'luxon'
 import { emptyDraft, stages, type Activity, type Workspace } from '@offermaster/contracts'
 
 test('同公司两岗位，面试与补测并行，改期和撤销保留另一岗位及提醒', async ({ page }, info) => {
-  const snap = async (name: string) => page.screenshot({ path: info.outputPath(name + '.png') })
+  const snap = async (name: string) =>
+    page.screenshot({ path: info.outputPath(name + '.png'), animations: 'disabled' })
   const widthOK = async () =>
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
@@ -111,7 +112,7 @@ test('同公司两岗位，面试与补测并行，改期和撤销保留另一�
   await page.getByText('工作台', { exact: true }).click()
   await widthOK()
   await snap('agenda')
-  await page.getByRole('button', { name: '日历', exact: true }).click()
+  await page.getByRole('menuitem', { name: '日历', exact: true }).click()
   await widthOK()
   await snap('calendar')
 })

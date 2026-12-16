@@ -1,6 +1,19 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Button, ConfigProvider, Input, Modal } from 'antd'
+import {
+  Alert,
+  Avatar,
+  Badge,
+  Button,
+  ConfigProvider,
+  Empty,
+  Input,
+  Menu,
+  Modal,
+  Spin,
+  Tooltip,
+  message,
+} from 'antd'
 import zhCN from 'antd/locale/zh_CN'
 import {
   Bell,
@@ -38,13 +51,21 @@ function Root() {
   return (
     <>
       {failure && (
-        <div className="warning-banner" role="alert">
-          {failure}　<button onClick={() => void refetch()}>重新连接</button>
-        </div>
+        <Alert
+          banner
+          type="error"
+          title={failure}
+          action={
+            <Button size="small" onClick={() => void refetch()}>
+              重新连接
+            </Button>
+          }
+        />
       )}
       {space === undefined ? (
         <div className="loading">
           <Brand />
+          <Spin />
           正在连接工作台…
         </div>
       ) : space === null ? (
@@ -64,23 +85,24 @@ function Shell({ data }: { data: Workspace }) {
   const [overlay, setOverlay] = useState<'import' | 'inbox' | 'search'>()
   const [editor, setEditor] = useState<Pick<EditorProps, 'app' | 'activity' | 'date'>>()
   const [query, setQuery] = useState('')
-  const [toast, setToast] = useState('')
-  const timer = useRef<number>(0)
+  const [feedback, messageHolder] = message.useMessage({ maxCount: 1 })
   const unread = notices.filter((n) => !n.read).length
   const matches =
     overlay === 'search'
       ? filterApps(apps, { ...initialFilter, status: '', search: query }, user.timezone)
       : []
-  const notify = useCallback((msg: string) => {
-    setToast(msg)
-    clearTimeout(timer.current)
-    timer.current = window.setTimeout(() => setToast(''), 3000)
-  }, [])
-  useEffect(
-    () => () => {
-      clearTimeout(timer.current)
+  const notify = useCallback(
+    (msg: string) => {
+      void feedback.open({
+        key: 'feedback',
+        content: (
+          <span role="status" aria-label="操作反馈">
+            {msg}
+          </span>
+        ),
+      })
     },
-    [],
+    [feedback],
   )
   useEffect(() => {
     const search = (e: KeyboardEvent) => {
@@ -120,19 +142,32 @@ function Shell({ data }: { data: Workspace }) {
         <div className="topbar">
           <Brand />
           <nav aria-label="主导航">
-            {pages.map(([key, name, Icon]) => (
-              <button
-                key={key}
-                aria-current={page === key ? 'page' : undefined}
-                onClick={() => setPage(key)}
-              >
-                <Icon size={18} />
-                {name}
-                {key === 'apps' && <span>{apps.filter((a) => a.status !== 'closed').length}</span>}
-              </button>
-            ))}
+            <Menu
+              mode="horizontal"
+              disabledOverflow
+              selectedKeys={[page]}
+              items={pages.map(([key, name, Icon]) => ({
+                key,
+                icon: <Icon size={18} />,
+                onClick: () => setPage(key),
+                'aria-current': key === page ? 'page' : undefined,
+                label: (
+                  <>
+                    {name}
+                    {key === 'apps' && (
+                      <Badge
+                        className="nav-count"
+                        showZero
+                        count={apps.filter((a) => a.status !== 'closed').length}
+                      />
+                    )}
+                  </>
+                ),
+              }))}
+            />
           </nav>
-          <button
+          <Button
+            type="text"
             className="search-trigger"
             aria-label="全局搜索"
             onClick={() => setOverlay('search')}
@@ -140,36 +175,43 @@ function Shell({ data }: { data: Workspace }) {
             <Search size={16} />
             <span>搜索全部申请</span>
             <kbd>⌘ K</kbd>
-          </button>
-          <button
-            className="header-icon"
-            aria-label="从表格导入"
-            title="从表格导入"
-            onClick={() => setOverlay('import')}
-          >
-            <FileInput size={18} />
-          </button>
-          <button
-            className="header-icon inbox-trigger"
-            title="通知中心"
-            aria-label="通知中心"
-            onClick={() => setOverlay('inbox')}
-          >
-            <Bell size={19} />
-            {unread > 0 && <i>{unread}</i>}
-          </button>
+          </Button>
+          <Tooltip title="从表格导入">
+            <Button
+              type="text"
+              className="header-icon"
+              aria-label="从表格导入"
+              icon={<FileInput size={18} />}
+              onClick={() => setOverlay('import')}
+            />
+          </Tooltip>
+          <Tooltip title="通知中心">
+            <Button
+              type="text"
+              className="header-icon"
+              aria-label="通知中心"
+              onClick={() => setOverlay('inbox')}
+            >
+              <Badge size="small" count={unread} color="#c35431">
+                <Bell size={19} />
+              </Badge>
+            </Button>
+          </Tooltip>
           <Button type="primary" className="create-app" onClick={create}>
             <Plus size={17} />
             新增申请
           </Button>
-          <button
-            className="identity"
-            aria-label={'账户设置 · ' + user.email}
-            title={user.email}
-            onClick={() => setPage('settings')}
-          >
-            {user.email[0].toUpperCase()}
-          </button>
+          <Tooltip title={user.email}>
+            <Button
+              type="text"
+              shape="circle"
+              className="identity"
+              aria-label={'账户设置 · ' + user.email}
+              onClick={() => setPage('settings')}
+            >
+              <Avatar size={35}>{user.email[0].toUpperCase()}</Avatar>
+            </Button>
+          </Tooltip>
         </div>
       </header>
       <main className="shell-content">
@@ -220,16 +262,18 @@ function Shell({ data }: { data: Workspace }) {
             />
             <div className="shell-results">
               {matches.map((a) => (
-                <button key={a.id} onClick={() => shared.openApp(a)}>
+                <Button type="text" key={a.id} onClick={() => shared.openApp(a)}>
                   <b>
                     {a.company} · {a.role || a.type}
                   </b>
                   <small>
                     {a.plan} {a.status === 'closed' ? '已结束' : a.stage} {a.step}
                   </small>
-                </button>
+                </Button>
               ))}
-              {!matches.length && '没有找到匹配的申请'}
+              {!matches.length && (
+                <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="没有找到匹配的申请" />
+              )}
             </div>
           </div>
         </Modal>
@@ -243,9 +287,15 @@ function Shell({ data }: { data: Workspace }) {
             </Button>
           </div>
           <div className="shell-results">
-            {!notices.length && <p>暂无通知。到达提醒时间后，消息会显示在这里。</p>}
+            {!notices.length && (
+              <Empty
+                image={Empty.PRESENTED_IMAGE_SIMPLE}
+                description="暂无通知。到达提醒时间后，消息会显示在这里。"
+              />
+            )}
             {notices.map((n) => (
-              <button
+              <Button
+                type="text"
                 key={n.id}
                 onClick={() => {
                   if (!n.read) void read(n.id)
@@ -253,19 +303,21 @@ function Shell({ data }: { data: Workspace }) {
                   if (app) shared.openApp(app)
                 }}
               >
-                {n.read ? n.title : <b>● {n.title}</b>}
+                {n.read ? (
+                  n.title
+                ) : (
+                  <b>
+                    <Badge status="processing" /> {n.title}
+                  </b>
+                )}
                 <small>{new Date(n.at).toLocaleString('zh-CN', { timeZone: user.timezone })}</small>
-              </button>
+              </Button>
             ))}
           </div>
         </Modal>
       )}
       {editor && <ActivityEditor {...shared} {...editor} close={() => setEditor(undefined)} />}
-      {toast && (
-        <div className="shell-toast" role="status" aria-label="操作反馈">
-          {toast}
-        </div>
-      )}
+      {messageHolder}
     </div>
   )
 }
@@ -276,9 +328,19 @@ createRoot(document.getElementById('root')!).render(
     locale={zhCN}
     button={{ autoInsertSpace: false }}
     theme={{
-      components: { Modal: { borderRadiusLG: 18 } },
+      components: {
+        Modal: { borderRadiusLG: 18 },
+        Message: { zIndexPopup: 2000 },
+        Menu: { activeBarHeight: 3, itemColor: '#52636a' },
+        Segmented: { itemSelectedColor: '#087b66', trackBg: '#e9eeef' },
+        Table: { headerBg: '#f1f5f6', rowSelectedBg: '#f2faf7', rowHoverBg: '#f9fbfb' },
+        Tag: { defaultBg: '#f1f5f6', defaultColor: '#536670' },
+      },
       token: {
         colorPrimary: '#087b66',
+        colorLink: '#087b66',
+        colorLinkHover: '#065748',
+        colorInfo: '#087b66',
         borderRadius: 9,
         controlHeight: 36,
         colorBorder: '#d9e3e4',

@@ -1,4 +1,4 @@
-import { Button, Input, Switch } from 'antd'
+import { Alert, Button, Card, Divider, Input, Switch } from 'antd'
 import { ZoneSelect } from './controls'
 import { useState } from 'react'
 import { ArrowRight, BellRing, Check, Clock3, LogOut, MailCheck, ShieldCheck } from 'lucide-react'
@@ -107,11 +107,7 @@ export function Account() {
               required
             />
           </label>
-          {error && (
-            <div role="alert" className="form-error">
-              {error}
-            </div>
-          )}
+          {error && <Alert type="error" title={error} showIcon />}
           <Button type="primary" htmlType="submit" size="large" disabled={busy}>
             {busy ? '请稍候…' : create ? '注册并进入' : '登录'} <ArrowRight size={17} />
           </Button>
@@ -153,91 +149,90 @@ export function Settings({ user, mailMode, notify }: SettingsProps) {
   return (
     <section className="settings">
       <h1>账号与提醒</h1>
-      <div className="stack">
-        <div className="shell-row">
-          <b>{user.email}</b>
-          <Button
-            disabled={busy}
-            onClick={() => {
-              settings.reset()
-              logout.mutate()
-            }}
-          >
-            <LogOut size={15} />
-            退出登录
-          </Button>
-        </div>
-        <label>
-          工作台时区
-          <ZoneSelect label="工作台时区" value={zone} onChange={setZone} />
-        </label>
-        <small>日历按此时区显示。仅填写日期的事项，按日程原时区上午 9 点计算提醒。</small>
-        <hr />
-        <b>邮件提醒</b>
-        <small>站内通知始终开启。开启邮件后，关闭网页也能收到已设置的提醒。</small>
-        {mailMode === 'preview' && (
-          <div className="advisory">
-            本机预览模式。验证码和提醒只投递到 Mailpit，默认可在本机 8180
-            端口查看，不会发送到真实邮箱。
+      <Card>
+        <div className="stack">
+          <div className="shell-row">
+            <b>{user.email}</b>
+            <Button
+              disabled={busy}
+              onClick={() => {
+                settings.reset()
+                logout.mutate()
+              }}
+            >
+              <LogOut size={15} />
+              退出登录
+            </Button>
           </div>
-        )}
-        {mailMode === 'off' && <div className="advisory">服务器尚未配置邮件服务。</div>}
-        {user.verified ? (
-          <>
-            <div className="shell-row">
-              <div className="tick">
-                <Switch
-                  id="mail-enabled"
-                  aria-label="接收邮件提醒"
-                  checked={enabled}
-                  onChange={setEnabled}
-                />
-                <label htmlFor="mail-enabled">接收邮件提醒</label>
+          <label>
+            工作台时区
+            <ZoneSelect label="工作台时区" value={zone} onChange={setZone} />
+          </label>
+          <small>日历按此时区显示。仅填写日期的事项，按日程原时区上午 9 点计算提醒。</small>
+          <Divider style={{ margin: 0 }} />
+          <b>邮件提醒</b>
+          <small>站内通知始终开启。开启邮件后，关闭网页也能收到已设置的提醒。</small>
+          {mailMode === 'preview' && (
+            <Alert
+              showIcon
+              type="warning"
+              title="本机预览模式。验证码和提醒只投递到 Mailpit，默认可在本机 8180 端口查看，不会发送到真实邮箱。"
+            />
+          )}
+          {mailMode === 'off' && <Alert type="warning" showIcon title="服务器尚未配置邮件服务。" />}
+          {user.verified ? (
+            <>
+              <div className="shell-row">
+                <div className="tick">
+                  <Switch
+                    id="mail-enabled"
+                    aria-label="接收邮件提醒"
+                    checked={enabled}
+                    onChange={setEnabled}
+                  />
+                  <label htmlFor="mail-enabled">接收邮件提醒</label>
+                </div>
+                <Button
+                  disabled={busy || mailMode === 'off'}
+                  onClick={() => perform('test', '测试邮件已提交')}
+                >
+                  发送测试邮件
+                </Button>
               </div>
+            </>
+          ) : (
+            <div className="shell-row">
+              <Input
+                className="code"
+                placeholder="6 位验证码"
+                aria-label="邮箱验证码"
+                value={code}
+                inputMode="numeric"
+                maxLength={6}
+                onChange={(e) => setCode(e.target.value)}
+              />
               <Button
                 disabled={busy || mailMode === 'off'}
-                onClick={() => perform('test', '测试邮件已提交')}
+                onClick={() => perform('send', '验证码已发送，10 分钟内有效')}
               >
-                发送测试邮件
+                获取验证码
+              </Button>
+              <Button
+                disabled={busy || !/^\d{6}$/.test(code)}
+                onClick={() => perform('verify', '邮箱已验证，请选择是否开启提醒')}
+              >
+                验证邮箱
               </Button>
             </div>
-          </>
-        ) : (
-          <div className="shell-row">
-            <Input
-              className="code"
-              placeholder="6 位验证码"
-              aria-label="邮箱验证码"
-              value={code}
-              inputMode="numeric"
-              maxLength={6}
-              onChange={(e) => setCode(e.target.value)}
-            />
-            <Button
-              disabled={busy || mailMode === 'off'}
-              onClick={() => perform('send', '验证码已发送，10 分钟内有效')}
-            >
-              获取验证码
-            </Button>
-            <Button
-              disabled={busy || !/^\d{6}$/.test(code)}
-              onClick={() => perform('verify', '邮箱已验证，请选择是否开启提醒')}
-            >
-              验证邮箱
+          )}
+          {error && <Alert type="error" title={messageOf(error)} showIcon />}
+          <div>
+            <Button type="primary" disabled={busy} onClick={() => perform('save', '已保存设置')}>
+              保存设置
             </Button>
           </div>
-        )}
-        {error && (
-          <div role="alert" className="form-error">
-            {messageOf(error)}
-          </div>
-        )}
-        <div>
-          <Button type="primary" disabled={busy} onClick={() => perform('save', '已保存设置')}>
-            保存设置
-          </Button>
         </div>
-      </div>
+      </Card>
     </section>
   )
 }

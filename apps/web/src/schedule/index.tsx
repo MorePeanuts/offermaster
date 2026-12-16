@@ -1,12 +1,12 @@
+import { Avatar, Button, Calendar, Card, Collapse, Empty, Segmented, Tag } from 'antd'
+import luxon from '@rc-component/picker/generate/luxon'
 import { useEffect, useMemo, useState } from 'react'
 import {
-  CalendarCheck,
   CalendarDays,
   CalendarPlus,
   Check,
   ChevronLeft,
   ChevronRight,
-  CircleDashed,
   Clock3,
   ExternalLink,
   Flag,
@@ -17,7 +17,7 @@ import {
 import { DateTime } from 'luxon'
 import type { Activity } from '@offermaster/contracts'
 import type { ScheduleProps } from '../props'
-import { monthDays, zoneLabel } from './dates'
+import { zoneLabel } from './dates'
 import {
   conflictChecker,
   dateSpan,
@@ -33,6 +33,8 @@ import {
 import './schedule.css'
 
 export { ActivityEditor } from './editor'
+
+const MonthCalendar = Calendar.generateCalendar<DateTime>(luxon)
 
 const icons = { event: Clock3, window: Hourglass, deadline: Flag, followup: TimerReset }
 
@@ -103,23 +105,32 @@ export function Schedule(props: ScheduleProps) {
     const hasLink = /^https?:\/\//i.test(item.url)
     return (
       <article className="sc-row" key={keyOf(entry)}>
-        <span className={'sc-symbol sc-' + item.kind}>
-          <Icon size={17} />
-        </span>
+        <Avatar
+          size={36}
+          shape="square"
+          className={'sc-symbol sc-' + item.kind}
+          icon={<Icon size={17} />}
+        />
         <div className="sc-facts">
           <div className="sc-summary">
             <div className="sc-wrap">
-              <button className="sc-link sc-title" onClick={() => editActivity(app, item)}>
+              <Button
+                type="link"
+                className="sc-link sc-title"
+                onClick={() => editActivity(app, item)}
+              >
                 {item.title}
-              </button>
-              <span className={'sc-pill sc-' + item.kind}>{kindLabels[item.kind]}</span>
+              </Button>
+              <Tag variant="filled" className={'sc-pill sc-' + item.kind}>
+                {kindLabels[item.kind]}
+              </Tag>
               {!pending && <span className="sc-small">{statusLabels[item.status]}</span>}
             </div>
-            <button className="sc-link sc-org" onClick={() => openApp(app)}>
+            <Button type="link" className="sc-link sc-org" onClick={() => openApp(app)}>
               {app.company}
               {app.role && ' · ' + app.role}
               <ChevronRight size={13} />
-            </button>
+            </Button>
             {alerts.map((message, i) => (
               <div key={i} className="sc-risk">
                 {message}
@@ -142,30 +153,46 @@ export function Schedule(props: ScheduleProps) {
               {(item.kind === 'followup' || hasLink) && (
                 <div className="sc-wrap sc-options">
                   {item.kind === 'followup' && (
-                    <button
+                    <Button
+                      type="link"
                       className="sc-link"
                       disabled={busy}
                       onClick={() => change(entry, 'postpone')}
                     >
                       <TimerReset size={14} />
                       延后一天
-                    </button>
+                    </Button>
                   )}
                   {hasLink && (
-                    <a className="sc-link" target="_blank" rel="noreferrer" href={item.url}>
+                    <Button
+                      type="link"
+                      className="sc-link"
+                      target="_blank"
+                      rel="noreferrer"
+                      href={item.url}
+                    >
                       <ExternalLink size={14} />
                       打开链接
-                    </a>
+                    </Button>
                   )}
                 </div>
               )}
-              <button className="sc-link" disabled={busy} onClick={() => change(entry, 'done')}>
+              <Button
+                type="link"
+                className="sc-link"
+                disabled={busy}
+                onClick={() => change(entry, 'done')}
+              >
                 <Check size={15} />
                 完成
-              </button>
-              <button className="sc-link sc-org" onClick={() => editActivity(app, item)}>
+              </Button>
+              <Button
+                type="link"
+                className="sc-link sc-org"
+                onClick={() => editActivity(app, item)}
+              >
                 编辑
-              </button>
+              </Button>
             </div>
           )}
         </div>
@@ -183,25 +210,25 @@ export function Schedule(props: ScheduleProps) {
             {now.toFormat('M 月 d 日 cccc')} · {zoneLabel(user.timezone)}
           </p>
         </div>
-        <button
-          className="sc-btn sc-primary"
-          onClick={() => add(calendar ? day || now.toISODate()! : undefined)}
-        >
+        <Button type="primary" onClick={() => add(calendar ? day || now.toISODate()! : undefined)}>
           <Plus size={16} />
           {apps.length ? '新增日程' : '创建第一份申请'}
-        </button>
+        </Button>
       </div>
-      {calendar ? <Calendar {...context} day={day} select={setDay} /> : <Dashboard {...context} />}
+      {calendar ? (
+        <ScheduleCalendar {...context} day={day} select={setDay} />
+      ) : (
+        <Dashboard {...context} />
+      )}
     </section>
   )
 }
 
-function Empty({ children }: { children: React.ReactNode }) {
+function ScheduleCard({ title, children }: { title: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div className="sc-empty">
-      <CalendarCheck size={28} strokeWidth={1.5} />
+    <Card className="sc-card" title={<h2>{title}</h2>} styles={{ body: { padding: 0 } }}>
       {children}
-    </div>
+    </Card>
   )
 }
 
@@ -223,56 +250,68 @@ function Dashboard({ entries, row, now }: Actions) {
     if (!byDay.has(key)) byDay.set(key, [])
     byDay.get(key)!.push(entry)
   }
-  const [done, setDone] = useState(false)
   const history = entries
     .filter((e) => e.item.status !== 'pending' && (!follow || e.item.kind === 'followup'))
     .reverse()
   return (
     <>
-      <div className="sc-wrap sc-filters">
-        <button aria-pressed={!follow} onClick={() => setFollow(false)}>
-          <CalendarDays size={15} />
-          全部安排 · {pending.length}
-        </button>
-        <button aria-pressed={follow} onClick={() => setFollow(true)}>
-          <TimerReset size={15} />
-          跟进 · {pending.filter((e) => e.item.kind === 'followup').length}
-        </button>
-      </div>
+      <Segmented
+        className="sc-filters"
+        aria-label="日程筛选"
+        value={follow ? 'followup' : 'all'}
+        onChange={(v) => setFollow(v === 'followup')}
+        options={[
+          { value: 'all', icon: <CalendarDays size={15} />, label: '全部安排 · ' + pending.length },
+          {
+            value: 'followup',
+            icon: <TimerReset size={15} />,
+            label: '跟进 · ' + pending.filter((e) => e.item.kind === 'followup').length,
+          },
+        ]}
+      />
       <div className="sc-dashboard">
         {(Object.keys(groups) as (keyof typeof groups)[]).map((key) => {
           const list = byDay.get(key) || []
           if (!list.length && key !== 'today') return null
           return (
-            <section className="sc-card" key={key}>
-              <h2 className={key === 'late' ? 'sc-risk' : ''}>
-                {groups[key]}
-                <span>{list.length}</span>
-              </h2>
+            <ScheduleCard
+              key={key}
+              title={
+                <>
+                  <strong className={key === 'late' ? 'sc-risk' : ''}>{groups[key]}</strong>
+                  <Tag variant="filled">{list.length}</Tag>
+                </>
+              }
+            >
               {list.length ? (
                 list.map(row)
               ) : (
-                <Empty>{follow ? '今天没有待跟进的事项' : '今天暂无待办'}</Empty>
+                <Empty
+                  image={Empty.PRESENTED_IMAGE_SIMPLE}
+                  description={follow ? '今天没有待跟进的事项' : '今天暂无待办'}
+                />
               )}
-            </section>
+            </ScheduleCard>
           )
         })}
         {history.length > 0 && (
-          <section className="sc-card">
-            <button className="sc-history" aria-expanded={done} onClick={() => setDone(!done)}>
-              <CircleDashed size={16} />
-              已完成和已取消 · {history.length}
-              <ChevronRight size={14} />
-            </button>
-            {done && history.map(row)}
-          </section>
+          <Collapse
+            className="sc-history"
+            items={[
+              {
+                key: 'history',
+                label: '已完成和已取消 · ' + history.length,
+                children: history.map(row),
+              },
+            ]}
+          />
         )}
       </div>
     </>
   )
 }
 
-function Calendar({
+function ScheduleCalendar({
   entries,
   row,
   now,
@@ -295,44 +334,45 @@ function Calendar({
   const chosen = onDate(value)
   return (
     <div className="sc-calendar">
-      <section className="sc-card">
-        <div className="sc-split sc-month">
-          <h2>{selected.toFormat('yyyy 年 M 月')}</h2>
-          <div className="sc-wrap">
-            <button
-              className="sc-btn"
-              aria-label="上个月"
-              onClick={() => select(selected.minus({ months: 1 }).toISODate()!)}
-            >
-              <ChevronLeft size={16} />
-            </button>
-            <button className="sc-btn" onClick={() => select('')}>
-              今天
-            </button>
-            <button
-              className="sc-btn"
-              aria-label="下个月"
-              onClick={() => select(selected.plus({ months: 1 }).toISODate()!)}
-            >
-              <ChevronRight size={16} />
-            </button>
-          </div>
-        </div>
-        <div className="sc-grid">
-          {Array.from('一二三四五六日').map((n) => (
-            <span key={n}>周{n}</span>
-          ))}
-          {monthDays(selected).map((d) => {
+      <Card className="sc-card" styles={{ body: { padding: 0 } }}>
+        <MonthCalendar
+          className="sc-grid"
+          value={selected}
+          onSelect={(d) => select(d.toISODate()!)}
+          headerRender={() => (
+            <div className="sc-split sc-month">
+              <h2>{selected.toFormat('yyyy 年 M 月')}</h2>
+              <div className="sc-wrap">
+                <Button
+                  size="small"
+                  aria-label="上个月"
+                  onClick={() => select(selected.minus({ months: 1 }).toISODate()!)}
+                >
+                  <ChevronLeft size={16} />
+                </Button>
+                <Button size="small" onClick={() => select('')}>
+                  今天
+                </Button>
+                <Button
+                  size="small"
+                  aria-label="下个月"
+                  onClick={() => select(selected.plus({ months: 1 }).toISODate()!)}
+                >
+                  <ChevronRight size={16} />
+                </Button>
+              </div>
+            </div>
+          )}
+          fullCellRender={(d) => {
             const date = d.toISODate()!
             const items = onDate(date)
             return (
-              <button
-                key={date}
+              <Button
+                type="text"
                 className={'sc-day' + (d.month !== selected.month ? ' sc-dim' : '')}
                 aria-current={date === today ? 'date' : undefined}
                 aria-pressed={date === value}
                 aria-label={date + '，' + items.length + ' 项日程'}
-                onClick={() => select(date)}
               >
                 <strong>{d.day}</strong>
                 <span className="sc-markers">
@@ -347,28 +387,36 @@ function Calendar({
                   ))}
                   {items.length > 2 && <small>+{items.length - 2}</small>}
                 </span>
-              </button>
+              </Button>
             )
-          })}
-        </div>
+          }}
+        />
         <div className="sc-wrap sc-legend">
           {(Object.keys(kindLabels) as Activity['kind'][]).map((k) => {
             const Icon = icons[k]
             return (
-              <span className={'sc-pill sc-' + k} key={k}>
-                <Icon size={13} />
+              <Tag variant="filled" className={'sc-pill sc-' + k} key={k} icon={<Icon size={13} />}>
                 {kindLabels[k]}
-              </span>
+              </Tag>
             )
           })}
         </div>
-      </section>
-      <aside className="sc-card">
-        <h2>
-          <CalendarPlus size={17} /> {selected.toFormat('M 月 d 日 ccc')}{' '}
-          <span>{chosen.length}</span>
-        </h2>
-        {chosen.length ? chosen.map(row) : <Empty>当天没有安排</Empty>}
+      </Card>
+      <aside>
+        <ScheduleCard
+          title={
+            <>
+              <CalendarPlus size={17} /> {selected.toFormat('M 月 d 日 ccc')}{' '}
+              <Tag variant="filled">{chosen.length}</Tag>
+            </>
+          }
+        >
+          {chosen.length ? (
+            chosen.map(row)
+          ) : (
+            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="当天没有安排" />
+          )}
+        </ScheduleCard>
       </aside>
     </div>
   )

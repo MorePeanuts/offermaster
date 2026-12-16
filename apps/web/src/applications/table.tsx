@@ -1,7 +1,7 @@
-import { Button, Checkbox, Input, Select } from 'antd'
+import { Button, Checkbox, Input, Popover, Select, Table, type TableColumnsType } from 'antd'
 import { CalendarPicker, confirmPicker, options, pickerValue } from '../controls'
 import { useState } from 'react'
-import { ArrowDown, ArrowUp, ArrowUpDown, Settings2 } from 'lucide-react'
+import { Settings2 } from 'lucide-react'
 import { DateTime } from 'luxon'
 import { stages, types, type Application, type Draft, type Stage } from '@offermaster/contracts'
 import type { BoardProps } from '../props'
@@ -24,30 +24,41 @@ const keys = [
 ] as const
 type Column = (typeof keys)[number]
 type Editable = Exclude<Column, 'activities' | 'status' | 'type' | 'stage'>
-type Sort = { key: Column | 'company'; descending: boolean }
 
 interface Props extends BoardProps {
+  emptyText?: React.ReactNode
   show: (a: Application) => void
 }
 
-export function ApplicationTable({ apps, user, save, show, batch, notify }: Props) {
+export function ApplicationTable({ apps, user, save, show, batch, notify, emptyText }: Props) {
   const [columns, setColumns] = useState<Column[]>(keys.slice(0, 8))
-  const [customize, setCustomize] = useState(false)
   const [ids, setIds] = useState<string[]>([])
-  const [order, setOrder] = useState<Sort>({ key: 'activities', descending: false })
   const [pending, setPending] = useState(false)
   const selected = apps.filter((a) => ids.includes(a.id))
   const displayed = keys.filter((key) => columns.includes(key))
-  const rows = [...apps].sort((a, b) => {
-    const k = order.key
-    const cmp =
-      k === 'activities'
-        ? byUrgency(a, b)
-        : k === 'stage'
-          ? stages.indexOf(a.stage) - stages.indexOf(b.stage)
-          : a[k].localeCompare(b[k], 'zh-CN')
-    return order.descending ? -cmp : cmp
-  })
+  const tableColumns: TableColumnsType<Application> = (['company', ...displayed] as const).map(
+    (k) => ({
+      key: k,
+      title: k === 'activities' ? '最近安排' : fieldLabels[k],
+      width: k === 'activities' || k === 'notes' ? 246 : k === 'company' ? 136 : 155,
+      fixed: k === 'company' ? 'start' : undefined,
+      defaultSortOrder: k === 'activities' ? 'ascend' : undefined,
+      sorter: (a, b) =>
+        k === 'activities'
+          ? byUrgency(a, b)
+          : k === 'stage'
+            ? stages.indexOf(a.stage) - stages.indexOf(b.stage)
+            : a[k].localeCompare(b[k], 'zh-CN'),
+      render: (_, app) =>
+        k === 'company' ? (
+          <Button type="link" className="om-company" onClick={() => show(app)} title={app.company}>
+            {app.company}
+          </Button>
+        ) : (
+          cell(app, k)
+        ),
+    }),
+  )
   async function update(a: Application, draft: Draft, k: Column) {
     try {
       await save(draft, a, '修改' + fieldLabels[k])
@@ -76,9 +87,9 @@ export function ApplicationTable({ apps, user, save, show, batch, notify }: Prop
     if (k === 'status') return statuses[a.status]
     if (k === 'activities')
       return (
-        <button className="om-cell-link" onClick={() => show(a)}>
+        <Button type="text" className="om-cell-link" onClick={() => show(a)}>
           <NextAction app={a} zone={user.timezone} />
-        </button>
+        </Button>
       )
     if (k === 'type' || k === 'stage')
       return (
@@ -119,84 +130,43 @@ export function ApplicationTable({ apps, user, save, show, batch, notify }: Prop
             cancel={() => setIds([])}
           />
         )}
-        <Button type="link" onClick={() => setCustomize(!customize)} aria-expanded={customize}>
-          <Settings2 size={15} />
-          列显示
-        </Button>
+        <Popover
+          trigger="click"
+          title="显示列"
+          placement="bottomRight"
+          content={
+            <Checkbox.Group
+              className="om-columns"
+              value={columns}
+              options={keys.map((key) => ({ label: fieldLabels[key], value: key }))}
+              onChange={setColumns}
+            />
+          }
+        >
+          <Button type="link" icon={<Settings2 size={15} />}>
+            列显示
+          </Button>
+        </Popover>
       </div>
-      {customize && (
-        <div className="om-inline om-columns">
-          {keys.map((k) => (
-            <Checkbox
-              key={k}
-              checked={columns.includes(k)}
-              onChange={(e) =>
-                setColumns(e.target.checked ? [...columns, k] : columns.filter((c) => c !== k))
-              }
-            >
-              {fieldLabels[k]}
-            </Checkbox>
-          ))}
-        </div>
-      )}
-      <div className="om-table-scroll">
-        <table aria-label="申请列表">
-          <thead>
-            <tr>
-              <th>
-                <Checkbox
-                  aria-label="全选当前筛选结果"
-                  disabled={!apps.length}
-                  checked={apps.length > 0 && selected.length === apps.length}
-                  indeterminate={selected.length > 0 && selected.length < apps.length}
-                  onChange={(e) => setIds(e.target.checked ? apps.map((a) => a.id) : [])}
-                />
-              </th>
-              {(['company', ...displayed] as const).map((k) => {
-                const sorted = order.key === k
-                const Icon = sorted ? (order.descending ? ArrowDown : ArrowUp) : ArrowUpDown
-                return (
-                  <th
-                    key={k}
-                    aria-sort={sorted ? (order.descending ? 'descending' : 'ascending') : 'none'}
-                  >
-                    <button
-                      onClick={() => setOrder({ key: k, descending: sorted && !order.descending })}
-                    >
-                      {k === 'activities' ? '最近安排' : fieldLabels[k]}
-                      <Icon size={13} />
-                    </button>
-                  </th>
-                )
-              })}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((a) => (
-              <tr key={a.id} data-selected={ids.includes(a.id)}>
-                <td>
-                  <Checkbox
-                    aria-label={'选择 ' + a.company + ' ' + a.role}
-                    checked={ids.includes(a.id)}
-                    onChange={(e) =>
-                      setIds(e.target.checked ? [...ids, a.id] : ids.filter((id) => id !== a.id))
-                    }
-                  />
-                </td>
-                <td>
-                  <button className="om-company" onClick={() => show(a)} title={a.company}>
-                    {a.company}
-                  </button>
-                </td>
-                {displayed.map((k) => (
-                  <td key={k}>{cell(a, k)}</td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {!rows.length && <p>暂无申请</p>}
-      </div>
+      <Table<Application>
+        aria-label="申请列表"
+        rowKey="id"
+        locale={{ emptyText }}
+        size="small"
+        pagination={false}
+        scroll={{ x: 'max-content', y: '70vh' }}
+        columns={tableColumns}
+        dataSource={apps}
+        sortDirections={['ascend', 'descend', 'ascend']}
+        rowSelection={{
+          fixed: true,
+          columnWidth: 42,
+          selectedRowKeys: selected.map((a) => a.id),
+          getTitleCheckboxProps: () => ({ 'aria-label': '全选当前筛选结果' }),
+          getCheckboxProps: (app) => ({ 'aria-label': '选择 ' + app.company + ' ' + app.role }),
+          onChange: (keys) => setIds(keys.map(String)),
+        }}
+      />
     </div>
   )
 }

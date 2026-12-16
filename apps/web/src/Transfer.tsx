@@ -1,5 +1,17 @@
 import { useMemo, useState } from 'react'
-import { Button, Checkbox, Input, Modal, Select, Upload } from 'antd'
+import {
+  Alert,
+  Button,
+  Checkbox,
+  Collapse,
+  Input,
+  Modal,
+  Popconfirm,
+  Select,
+  Table,
+  Tag,
+  Upload,
+} from 'antd'
 import { options, ZoneSelect } from './controls'
 import { Download, Upload as UploadIcon } from 'lucide-react'
 import { stages, type Application, type Draft, type Stage } from '@offermaster/contracts'
@@ -36,7 +48,6 @@ export function Transfer({ apps, timezone, apply, undo, close, notify }: Props) 
   const [keep, setKeep] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [confirmId, setConfirmId] = useState('')
   const [zone, setZone] = useState(timezone)
   const groups = new Map<string, { count: number; at: string }>()
   for (const a of apps) {
@@ -87,7 +98,6 @@ export function Transfer({ apps, timezone, apply, undo, close, notify }: Props) 
     setSheet(undefined)
     setMap({})
     setKeep(false)
-    setConfirmId('')
     setError('')
   }
   return (
@@ -153,34 +163,46 @@ export function Transfer({ apps, timezone, apply, undo, close, notify }: Props) 
               </Button>
             </div>
             {groups.size > 0 && (
-              <details>
-                <summary>已导入的批次（{groups.size}）</summary>
-                <p>撤销将删除本批次未编辑的申请和日程，之后修改过的申请会保留。</p>
-                {[...groups].map(([id, g]) => (
-                  <div key={id} className="shell-row batch-row">
-                    <span>
-                      {new Date(g.at).toLocaleString('zh-CN', { timeZone: timezone })} · {g.count}{' '}
-                      条
-                    </span>
-                    {confirmId !== id ? (
-                      <Button onClick={() => setConfirmId(id)}>撤销该批次</Button>
-                    ) : (
-                      <Button
-                        disabled={busy}
-                        onClick={() =>
-                          run(async () => {
-                            const r = await undo(id)
-                            notify('已撤销 ' + r.deleted + ' 条，保留已编辑的 ' + r.skipped + ' 条')
-                            close()
-                          })
-                        }
-                      >
-                        确认撤销
-                      </Button>
-                    )}
-                  </div>
-                ))}
-              </details>
+              <Collapse
+                size="small"
+                items={[
+                  {
+                    key: 'batches',
+                    label: '已导入的批次（' + groups.size + '）',
+                    children: (
+                      <>
+                        <p>撤销将删除本批次未编辑的申请和日程，之后修改过的申请会保留。</p>
+                        {[...groups].map(([id, g]) => (
+                          <div key={id} className="shell-row batch-row">
+                            <span>
+                              {new Date(g.at).toLocaleString('zh-CN', { timeZone: timezone })} ·{' '}
+                              {g.count} 条
+                            </span>
+                            <Popconfirm
+                              title="撤销这批导入？"
+                              description="仅删除未编辑的申请及其日程。"
+                              okText="确认撤销"
+                              okButtonProps={{ danger: true }}
+                              disabled={busy}
+                              onConfirm={() =>
+                                run(async () => {
+                                  const { deleted, skipped } = await undo(id)
+                                  notify(
+                                    '已撤销 ' + deleted + ' 条，保留已编辑的 ' + skipped + ' 条',
+                                  )
+                                  close()
+                                })
+                              }
+                            >
+                              <Button disabled={busy}>撤销该批次</Button>
+                            </Popconfirm>
+                          </div>
+                        ))}
+                      </>
+                    ),
+                  },
+                ]}
+              />
             )}
           </>
         ) : (
@@ -230,36 +252,42 @@ export function Transfer({ apps, timezone, apply, undo, close, notify }: Props) 
                 </label>
               ))}
             </div>
-            {review?.error && (
-              <div role="alert" className="form-error">
-                {review.error}
-              </div>
-            )}
+            {review?.error && <Alert type="error" title={review.error} showIcon />}
             {!!repeats && (
               <Checkbox checked={keep} onChange={(e) => setKeep(e.target.checked)}>
                 同时导入 {repeats} 条疑似重复申请
               </Checkbox>
             )}
-            <div className="preview-list">
-              {review?.preview?.map((r, i) => (
-                <div key={i} className="shell-row">
-                  <span>
-                    第 {i + 2} 行　
-                    {r.item &&
-                      [r.item.company, r.item.role, r.item.stage].filter(Boolean).join(' · ')}
-                  </span>
-                  {r.error ? (
-                    <span className="form-error">{r.error}</span>
-                  ) : (
-                    <small>
-                      {r.duplicate && !keep
-                        ? '重复，跳过'
-                        : (r.item?.activities.length || 0) + ' 项日程'}
-                    </small>
-                  )}
-                </div>
-              ))}
-            </div>
+            {review?.preview && (
+              <Table<Row & { line: number }>
+                aria-label="导入预览"
+                size="small"
+                rowKey="line"
+                dataSource={review.preview.map((r, i) => ({ ...r, line: i + 2 }))}
+                pagination={false}
+                scroll={{ y: '28dvh' }}
+                columns={[
+                  { title: '行号', dataIndex: 'line', width: 60 },
+                  {
+                    title: '申请',
+                    render: (_, r) =>
+                      r.item &&
+                      [r.item.company, r.item.role, r.item.stage].filter(Boolean).join(' · '),
+                  },
+                  {
+                    title: '导入结果',
+                    render: (_, r) =>
+                      r.error ? (
+                        <span role="alert">{r.error}</span>
+                      ) : r.duplicate && !keep ? (
+                        <Tag color="orange">重复，跳过</Tag>
+                      ) : (
+                        (r.item?.activities.length || 0) + ' 项日程'
+                      ),
+                  },
+                ]}
+              />
+            )}
             <div className="shell-row">
               <small>
                 共 {sheet.rows.length} 行，跳过 {sheet.rows.length - valid.length}{' '}
@@ -281,11 +309,7 @@ export function Transfer({ apps, timezone, apply, undo, close, notify }: Props) 
             </div>
           </>
         )}
-        {error && (
-          <div role="alert" className="form-error">
-            {error}
-          </div>
-        )}
+        {error && <Alert type="error" title={error} showIcon />}
       </div>
     </Modal>
   )

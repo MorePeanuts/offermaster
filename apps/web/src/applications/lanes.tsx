@@ -1,4 +1,4 @@
-import { Button, Dropdown } from 'antd'
+import { Avatar as AntAvatar, Badge, Button, Card, Dropdown, Tag } from 'antd'
 import { useState, type ReactNode } from 'react'
 import {
   DndContext,
@@ -21,9 +21,9 @@ import { move, statuses, upcoming } from './logic'
 export function Avatar({ name }: { name: string }) {
   const hue = name.codePointAt(0) || 0
   return (
-    <span aria-hidden="true" className={'om-avatar color-' + (hue % 6)}>
+    <AntAvatar shape="square" aria-hidden="true" className={'om-avatar color-' + (hue % 6)}>
       {Array.from(name)[0]?.toUpperCase()}
-    </span>
+    </AntAvatar>
   )
 }
 
@@ -140,7 +140,7 @@ function Lane({ stage, origin, count, add, children }: LaneProps) {
       }
     >
       <div className="om-lane-head">
-        <i />
+        <Badge color="var(--om-accent)" />
         <h2>{stage}</h2>
         <span>{count}</span>
         <Button
@@ -184,60 +184,69 @@ function Ticket({ app: a, user, moving, changeStage, editActivity, show }: Ticke
       className={'om-ticket' + (isDragging ? ' dragging' : '')}
       style={{ transform: CSS.Translate.toString(transform) }}
     >
-      <button
-        ref={setActivatorNodeRef}
-        {...listeners}
-        type="button"
-        data-movable={listeners ? '' : undefined}
-        className="om-ticket-main"
-        onClick={() => show(a)}
-      >
-        <span className="om-card-title">
-          <Avatar name={a.company} />
-          <span>
-            <strong>{a.company}</strong>
-            <span>{a.role || a.plan || a.city || a.type}</span>
-          </span>
-        </span>
-        <span className="om-badges">
-          {a.status !== 'active' && <span>{(closed && a.result) || statuses[a.status]}</span>}
-          <span>{a.type}</span>
-          {a.step && <span className="om-step">{a.step}</span>}
-          {hasNext && a.waiting && <span>{a.waiting}</span>}
-        </span>
-      </button>
-      <div className="om-card-actions">
-        <button
-          onClick={() => (hasNext || closed ? show(a) : editActivity(a))}
-          title={hasNext || closed ? '查看申请' : '添加日程'}
+      <Card size="small" styles={{ body: { padding: 0 } }}>
+        <Button
+          ref={setActivatorNodeRef}
+          {...listeners}
+          type="text"
+          data-movable={listeners ? '' : undefined}
+          className="om-ticket-main"
+          onClick={() => show(a)}
         >
-          {hasNext ? <CalendarClock size={14} /> : !closed && <CalendarPlus size={14} />}
-          <NextAction app={a} zone={user.timezone} />
-        </button>
-        {!closed && (
-          <Dropdown
-            trigger={['click']}
-            placement="bottomRight"
-            disabled={moving}
-            menu={{
-              selectable: true,
-              selectedKeys: [a.stage],
-              items: stages.map((stage) => ({ key: stage, label: stage })),
-              onClick: ({ key }) => void changeStage(a, key as Stage),
-            }}
+          <span className="om-card-title">
+            <Avatar name={a.company} />
+            <span>
+              <strong>{a.company}</strong>
+              <span>{a.role || a.plan || a.city || a.type}</span>
+            </span>
+          </span>
+          <span className="om-badges">
+            {a.status !== 'active' && (
+              <Tag variant="filled">{(closed && a.result) || statuses[a.status]}</Tag>
+            )}
+            <Tag variant="filled">{a.type}</Tag>
+            {a.step && (
+              <Tag variant="filled" color="cyan">
+                {a.step}
+              </Tag>
+            )}
+            {hasNext && a.waiting && <Tag variant="filled">{a.waiting}</Tag>}
+          </span>
+        </Button>
+        <div className="om-card-actions">
+          <Button
+            type="text"
+            onClick={() => (hasNext || closed ? show(a) : editActivity(a))}
+            title={hasNext || closed ? '查看申请' : '添加日程'}
           >
-            <Button
-              className="om-move"
-              type="text"
-              size="small"
-              aria-label={a.company + ' 切换阶段'}
-              title={'切换阶段 · ' + a.stage}
-              icon={<ArrowRightLeft size={15} />}
+            {hasNext ? <CalendarClock size={14} /> : !closed && <CalendarPlus size={14} />}
+            <NextAction app={a} zone={user.timezone} />
+          </Button>
+          {!closed && (
+            <Dropdown
+              trigger={['click']}
+              placement="bottomRight"
               disabled={moving}
-            />
-          </Dropdown>
-        )}
-      </div>
+              menu={{
+                selectable: true,
+                selectedKeys: [a.stage],
+                items: stages.map((stage) => ({ key: stage, label: stage })),
+                onClick: ({ key }) => void changeStage(a, key as Stage),
+              }}
+            >
+              <Button
+                className="om-move"
+                type="text"
+                size="small"
+                aria-label={a.company + ' 切换阶段'}
+                title={'切换阶段 · ' + a.stage}
+                icon={<ArrowRightLeft size={15} />}
+                disabled={moving}
+              />
+            </Dropdown>
+          )}
+        </div>
+      </Card>
     </article>
   )
 }

@@ -26,7 +26,7 @@ test('从日历安排二面，改期后只保留一场，工作台完成状态�
   const dialog = page.getByRole('dialog')
 
   await page.goto('/')
-  await button('日历').click()
+  await page.getByRole('menuitem', { name: '日历', exact: true }).click()
   if (day.month !== now.month) await button('下个月').click()
   await button(date + '，0 项日程').click()
   await button('新增日程').click()
@@ -45,7 +45,7 @@ test('从日历安排二面，改期后只保留一场，工作台完成状态�
   await button('保存日程').click()
   await expect(dialog).toBeHidden()
   await page.reload()
-  await button('工作台').click()
+  await page.getByRole('menuitem', { name: '工作台', exact: true }).click()
   await expect(page.getByText(day.toFormat('M/d') + ' 16:00', { exact: true })).toBeVisible()
   const updated = (await workspace()).apps[0]
   expect(updated.activities).toHaveLength(1)
@@ -65,7 +65,7 @@ test('从日历安排二面，改期后只保留一场，工作台完成状态�
   await button('完成').click()
   await expect(button('数据分析二面')).toHaveCount(0)
   await page.reload()
-  await button('工作台').click()
+  await page.getByRole('menuitem', { name: '工作台', exact: true }).click()
   await button('已完成和已取消 · 1').click()
   await expect(button('数据分析二面')).toBeVisible()
   expect((await workspace()).apps[0].activities[0].status).toBe('done')

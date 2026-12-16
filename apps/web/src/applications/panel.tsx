@@ -1,8 +1,18 @@
-import { Button, Checkbox, Select } from 'antd'
+import {
+  Alert,
+  Button,
+  Checkbox,
+  Collapse,
+  Descriptions,
+  Empty,
+  Modal,
+  Select,
+  Spin,
+  Tag,
+} from 'antd'
 import { options } from '../controls'
 import { useHistory } from '../queries'
-import { useEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { useState } from 'react'
 import {
   ArrowLeft,
   CalendarPlus,
@@ -12,7 +22,6 @@ import {
   History,
   PencilLine,
   Trash2,
-  X,
 } from 'lucide-react'
 import { DateTime } from 'luxon'
 import type { Application, Draft, HistoryItem } from '@offermaster/contracts'
@@ -48,23 +57,8 @@ export function ApplicationPanel(props: Props) {
   const [mode, setMode] = useState<Mode>(app ? { kind: 'view' } : { kind: 'edit' })
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const panel = useRef<HTMLDivElement>(null)
   const base = mode.kind === 'view' ? app : mode.base
   const title = app ? titles[mode.kind] : '新增申请'
-
-  useEffect(() => {
-    const body = document.body
-    const overflow = body.style.overflow
-    body.style.overflow = 'hidden'
-    return () => {
-      body.style.overflow = overflow
-    }
-  }, [])
-
-  useEffect(() => {
-    panel.current?.scrollTo(0, 0)
-    if (mode.kind !== 'edit') panel.current?.focus()
-  }, [mode.kind])
 
   function go(next: Mode) {
     setError('')
@@ -106,69 +100,41 @@ export function ApplicationPanel(props: Props) {
     }
   }
 
-  return createPortal(
-    <div
-      className="om-veil om-apps"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget && mode.kind === 'view' && !busy) onDismiss()
-      }}
-    >
-      <div
-        role="dialog"
-        aria-label={title}
-        aria-modal="true"
-        tabIndex={-1}
-        className="om-panel"
-        ref={panel}
-        onKeyDown={(e) => {
-          if (e.key === 'Escape' && !e.defaultPrevented && !e.nativeEvent.isComposing) {
-            e.stopPropagation()
-            back()
-          }
-          if (e.key !== 'Tab' || e.defaultPrevented) return
-          const controls = Array.from(
-            e.currentTarget.querySelectorAll<HTMLElement>(
-              'button:not(:disabled), input, select, textarea, summary, a[href]',
-            ),
-          ).filter((c) => c.getClientRects().length)
-          if (e.shiftKey && (e.target === controls[0] || e.target === panel.current)) {
-            e.preventDefault()
-            controls.at(-1)?.focus()
-          } else if (!e.shiftKey && e.target === controls.at(-1)) {
-            e.preventDefault()
-            controls[0]?.focus()
-          }
-        }}
-      >
-        <header className="om-panel-head">
+  return (
+    <Modal
+      open
+      centered
+      width={620}
+      footer={null}
+      className="om-apps om-panel"
+      title={
+        <div className="om-inline">
           {app && mode.kind !== 'view' && (
             <Button
               type="text"
               size="small"
               className="om-icon"
               aria-label="返回详情"
+              disabled={busy}
               onClick={back}
-            >
-              <ArrowLeft size={18} />
-            </Button>
+              icon={<ArrowLeft size={18} />}
+            />
           )}
-          <h2>{title}</h2>
-          <Button
-            aria-label="关闭"
-            type="text"
-            size="small"
-            className="om-icon"
-            disabled={busy}
-            onClick={onDismiss}
-          >
-            <X size={19} />
-          </Button>
-        </header>
-        {error && (
-          <div role="alert" className="om-error">
-            {error}
-          </div>
-        )}
+          {title}
+        </div>
+      }
+      aria-label={title}
+      closable={{ disabled: busy, 'aria-label': '关闭' }}
+      mask={{ closable: mode.kind === 'view' && !busy }}
+      keyboard={!busy}
+      onCancel={(event) => {
+        if (busy) return
+        if ('key' in event) back()
+        else onDismiss()
+      }}
+    >
+      <div className="om-panel-scroll" key={mode.kind}>
+        {error && <Alert showIcon type="error" className="om-error" title={error} />}
         {mode.kind === 'edit' && (
           <Editor
             apps={apps}
@@ -237,8 +203,7 @@ export function ApplicationPanel(props: Props) {
           </div>
         )}
       </div>
-    </div>,
-    document.body,
+    </Modal>
   )
 }
 
@@ -276,12 +241,14 @@ function Details({
           </Button>
         </div>
         <div className="om-badges">
-          <span className="om-step">{app.stage}</span>
-          {app.step && <span>{app.step}</span>}
-          <span>
+          <Tag variant="filled" color="cyan">
+            {app.stage}
+          </Tag>
+          {app.step && <Tag variant="filled">{app.step}</Tag>}
+          <Tag variant="filled">
             {statuses[app.status]}
             {closed && app.result && ' · ' + app.result}
-          </span>
+          </Tag>
         </div>
         {app.waiting && <p>下一步　{app.waiting}</p>}
         <div className="om-inline">
@@ -303,16 +270,10 @@ function Details({
             </Button>
           )}
           {url && (
-            <a
-              className="om-link"
-              href={url.href}
-              target="_blank"
-              rel="noreferrer"
-              title={url.href}
-            >
+            <Button type="link" href={url.href} target="_blank" rel="noreferrer" title={url.href}>
               {url.hostname}
               <ExternalLink size={14} />
-            </a>
+            </Button>
           )}
         </div>
       </section>
@@ -324,7 +285,12 @@ function Details({
             添加日程
           </Button>
         </div>
-        {!ordered.length && <p>暂无日程，可添加面试、笔试或跟进提醒。</p>}
+        {!ordered.length && (
+          <Empty
+            image={Empty.PRESENTED_IMAGE_SIMPLE}
+            description="暂无日程，可添加面试、笔试或跟进提醒。"
+          />
+        )}
         {ordered.map((a) => (
           <Button
             key={a.id}
@@ -360,28 +326,43 @@ function Details({
             </Button>
           )}
         </div>
-        {!timeline && <p>{error?.message || '正在获取历史…'}</p>}
-        {timeline?.map((entry) => (
-          <details key={entry.id} className="om-history">
-            <summary>
-              {entry.label}
-              <small>
-                v{entry.version} ·{' '}
-                {DateTime.fromISO(entry.at).setZone(user.timezone).toFormat('yyyy/MM/dd HH:mm')}
-              </small>
-            </summary>
-            <Summary snapshot={entry.snapshot} zone={user.timezone} />
-            {entry.version < app.version && (
-              <Button
-                type="link"
-                disabled={busy}
-                onClick={() => go({ kind: 'restore', base: app, entry })}
-              >
-                恢复此版本
-              </Button>
-            )}
-          </details>
-        ))}
+        {error ? (
+          <Alert type="error" title={error.message} />
+        ) : !timeline ? (
+          <Spin aria-label="正在获取历史" />
+        ) : (
+          <Collapse
+            ghost
+            size="small"
+            className="om-history"
+            items={timeline.map((entry) => ({
+              key: entry.id,
+              label: (
+                <>
+                  {entry.label}
+                  <small>
+                    v{entry.version} ·{' '}
+                    {DateTime.fromISO(entry.at).setZone(user.timezone).toFormat('yyyy/MM/dd HH:mm')}
+                  </small>
+                </>
+              ),
+              children: (
+                <>
+                  <Summary snapshot={entry.snapshot} zone={user.timezone} />
+                  {entry.version < app.version && (
+                    <Button
+                      type="link"
+                      disabled={busy}
+                      onClick={() => go({ kind: 'restore', base: app, entry })}
+                    >
+                      恢复此版本
+                    </Button>
+                  )}
+                </>
+              ),
+            }))}
+          />
+        )}
       </section>
       <Button
         type="link"
@@ -400,23 +381,22 @@ function Details({
 function InfoList({ snapshot: d }: { snapshot: Draft }) {
   const fields = ['type', 'plan', 'batch', 'city', 'channel', 'url', 'tags', 'notes'] as const
   return (
-    <dl className="om-data">
-      {fields.map(
-        (k) =>
-          d[k].length > 0 && (
-            <div key={k}>
-              <dt>{fieldLabels[k]}</dt>
-              <dd>{k === 'tags' ? d.tags.join('、') : d[k]}</dd>
-            </div>
-          ),
-      )}
-      {Object.entries(d.extra).map(([k, v]) => (
-        <div key={'extra-' + k}>
-          <dt>{k}</dt>
-          <dd>{v}</dd>
-        </div>
-      ))}
-    </dl>
+    <Descriptions
+      size="small"
+      column={1}
+      colon={false}
+      className="om-data"
+      items={[
+        ...fields
+          .filter((k) => d[k].length > 0)
+          .map((k) => ({
+            key: k,
+            label: fieldLabels[k],
+            children: k === 'tags' ? d.tags.join('、') : d[k],
+          })),
+        ...Object.entries(d.extra).map(([k, v]) => ({ key: 'extra-' + k, label: k, children: v })),
+      ]}
+    />
   )
 }
 
