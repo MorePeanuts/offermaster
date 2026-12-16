@@ -1,5 +1,5 @@
 import { DateTime } from 'luxon'
-import type { Activity } from './model.js'
+import type { Activity } from '@offermaster/contracts'
 
 export function dateMs(value: string, timezone: string) {
   const local = DateTime.fromISO(value, { zone: timezone })

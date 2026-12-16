@@ -11,7 +11,7 @@ const short = z.string().max(500)
 const title = z.string().trim().min(1).max(200)
 const link = z.union([z.literal(''), z.url({ protocol: /^https?$/ }).max(2048)])
 
-const activity: z.ZodType<Activity> = z
+export const activitySchema: z.ZodType<Activity> = z
   .object({
     id: z.uuid().toLowerCase(),
     title,
@@ -42,7 +42,7 @@ const activity: z.ZodType<Activity> = z
     )
   }, '请检查日程的时间格式、开始和结束时间及作答时长')
 
-export const draftSchema: z.ZodType<Draft> = z.object({
+export const draftSchema = z.object({
   company: title,
   role: short,
   type: z.enum(types),
@@ -60,10 +60,10 @@ export const draftSchema: z.ZodType<Draft> = z.object({
   tags: z.array(short).max(100),
   extra: z.record(short, z.string().max(20000)).refine((x) => Object.keys(x).length <= 100),
   activities: z
-    .array(activity)
+    .array(activitySchema)
     .max(100)
     .refine(
       (items) => new Set(items.map((x) => x.id.toLowerCase())).size === items.length,
       '同一申请的日程 ID 不能重复',
     ),
-})
+}) satisfies z.ZodType<Draft>

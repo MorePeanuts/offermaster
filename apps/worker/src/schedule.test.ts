@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { randomUUID } from 'node:crypto'
 import type { Activity } from '@offermaster/contracts'
-import { schedule } from './schedule.js'
+import { schedule } from '@offermaster/domain'
 import { reminderText } from './delivery.js'
-import { draftSchema } from './validation.js'
+import { draftSchema } from '@offermaster/contracts'
 import { emptyDraft } from '@offermaster/contracts'
 
 const event: Activity = {
