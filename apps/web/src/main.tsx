@@ -116,32 +116,22 @@ function Shell({ data }: { data: Workspace }) {
   const read = (id?: string) => actions.read(id).catch((e) => notify(messageOf(e)))
   return (
     <div className="shell">
-      <aside className="rail">
-        <Brand />
-        <nav>
-          {pages.map(([key, name, Icon]) => (
-            <button
-              key={key}
-              aria-current={page === key ? 'page' : undefined}
-              onClick={() => setPage(key)}
-            >
-              <Icon size={18} />
-              {name}
-              {key === 'apps' && <span>{apps.filter((a) => a.status !== 'closed').length}</span>}
-            </button>
-          ))}
-        </nav>
-        <button className="rail-import" onClick={() => setOverlay('import')}>
-          <FileInput size={17} />
-          从表格导入
-        </button>
-        <button className="identity" onClick={() => setPage('settings')}>
-          <i>{user.email[0].toUpperCase()}</i>
-          <span>{user.email}</span>
-        </button>
-      </aside>
-      <div className="shell-body">
-        <header className="topbar">
+      <header className="shell-header">
+        <div className="topbar">
+          <Brand />
+          <nav aria-label="主导航">
+            {pages.map(([key, name, Icon]) => (
+              <button
+                key={key}
+                aria-current={page === key ? 'page' : undefined}
+                onClick={() => setPage(key)}
+              >
+                <Icon size={18} />
+                {name}
+                {key === 'apps' && <span>{apps.filter((a) => a.status !== 'closed').length}</span>}
+              </button>
+            ))}
+          </nav>
           <button
             className="search-trigger"
             aria-label="全局搜索"
@@ -152,7 +142,16 @@ function Shell({ data }: { data: Workspace }) {
             <kbd>⌘ K</kbd>
           </button>
           <button
-            className="inbox-trigger"
+            className="header-icon"
+            aria-label="从表格导入"
+            title="从表格导入"
+            onClick={() => setOverlay('import')}
+          >
+            <FileInput size={18} />
+          </button>
+          <button
+            className="header-icon inbox-trigger"
+            title="通知中心"
             aria-label="通知中心"
             onClick={() => setOverlay('inbox')}
           >
@@ -163,27 +162,35 @@ function Shell({ data }: { data: Workspace }) {
             <Plus size={17} />
             新增申请
           </button>
-        </header>
-        <main className="shell-content">
-          {page === 'apps' ? (
-            <Applications
-              {...shared}
-              view={view}
-              setView={setView}
-              action={action}
-              clearAction={() => setAction(null)}
-              remove={actions.remove}
-              openImport={() => setOverlay('import')}
-              exportCsv={exportCsv}
-              batch={actions.batch}
-            />
-          ) : page === 'settings' ? (
-            <Settings {...data} notify={notify} />
-          ) : (
-            <Schedule {...shared} view={page} newApp={create} />
-          )}
-        </main>
-      </div>
+          <button
+            className="identity"
+            aria-label={'账户设置 · ' + user.email}
+            title={user.email}
+            onClick={() => setPage('settings')}
+          >
+            {user.email[0].toUpperCase()}
+          </button>
+        </div>
+      </header>
+      <main className="shell-content">
+        {page === 'apps' ? (
+          <Applications
+            {...shared}
+            view={view}
+            setView={setView}
+            action={action}
+            clearAction={() => setAction(null)}
+            remove={actions.remove}
+            openImport={() => setOverlay('import')}
+            exportCsv={exportCsv}
+            batch={actions.batch}
+          />
+        ) : page === 'settings' ? (
+          <Settings {...data} notify={notify} />
+        ) : (
+          <Schedule {...shared} view={page} newApp={create} />
+        )}
+      </main>
       {overlay === 'import' && (
         <Transfer
           apps={apps}
@@ -195,7 +202,13 @@ function Shell({ data }: { data: Workspace }) {
         />
       )}
       {overlay === 'search' && (
-        <Modal open title="搜索全部申请" footer={null} onCancel={() => setOverlay(undefined)}>
+        <Modal
+          centered
+          open
+          title="搜索全部申请"
+          footer={null}
+          onCancel={() => setOverlay(undefined)}
+        >
           <div className="stack">
             <input
               autoFocus
@@ -221,7 +234,7 @@ function Shell({ data }: { data: Workspace }) {
         </Modal>
       )}
       {overlay === 'inbox' && (
-        <Modal open title="通知中心" footer={null} onCancel={() => setOverlay(undefined)}>
+        <Modal centered open title="通知中心" footer={null} onCancel={() => setOverlay(undefined)}>
           <div className="shell-row">
             未读 {unread} 条
             <button className="link-btn" disabled={!unread} onClick={() => void read()}>
@@ -260,7 +273,10 @@ const queryClient = createQueryClient()
 createRoot(document.getElementById('root')!).render(
   <ConfigProvider
     locale={zhCN}
-    theme={{ token: { colorPrimary: '#087b66', borderRadius: 9, fontFamily: 'inherit' } }}
+    theme={{
+      components: { Modal: { borderRadiusLG: 18 } },
+      token: { colorPrimary: '#087b66', borderRadius: 9, fontFamily: 'inherit' },
+    }}
   >
     <QueryClientProvider client={queryClient}>
       <Root />

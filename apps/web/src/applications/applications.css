@@ -469,21 +469,28 @@
   border-color: #96bfb7;
 }
 
-/* Detail panel */
+/* Application dialogs */
 .om-veil {
   display: flex;
-  justify-content: flex-end;
+  justify-content: center;
+  align-items: center;
+  padding: clamp(12px, 3vmin, 28px);
   position: fixed;
   inset: 0;
   z-index: 230;
-  background: #112c3645;
+  background: #102a3366;
 }
 .om-panel {
-  width: min(490px, 100%);
-  height: 100%;
+  width: min(620px, 100%);
+  max-height: 100%;
+  border-radius: 18px;
   background: white;
   overflow: auto;
-  box-shadow: -8px 0 36px #18303712;
+  overscroll-behavior: contain;
+  scroll-padding-block: 76px;
+  box-shadow:
+    0 24px 64px #102a3330,
+    0 4px 16px #102a3312;
   overflow-wrap: anywhere;
 }
 .om-apps .om-panel:focus-visible {
@@ -496,11 +503,12 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 17px 22px;
+  padding: 16px 24px;
   border-bottom: 1px solid var(--line);
   background: #fff;
 }
 .om-panel-head h2 {
+  font-size: 18px;
   flex: 1;
 }
 .om-section {
@@ -595,8 +603,8 @@
 /* Forms */
 .om-editor {
   display: grid;
-  gap: 19px;
-  padding: 22px 24px 0;
+  gap: 16px;
+  padding: 20px 24px 0;
 }
 .om-form-grid {
   display: grid;
@@ -868,6 +876,9 @@
   }
 }
 @media (max-width: 460px) {
+  .om-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .om-panel .om-editor,
   .om-panel .om-section {
     padding-inline: 15px;

@@ -100,58 +100,69 @@ export function Schedule(props: ScheduleProps) {
     const Icon = icons[item.kind]
     const pending = item.status === 'pending'
     const alerts = conflicts(item, app.id)
+    const hasLink = /^https?:\/\//i.test(item.url)
     return (
       <article className="sc-row" key={keyOf(entry)}>
         <span className={'sc-symbol sc-' + item.kind}>
           <Icon size={17} />
         </span>
         <div className="sc-facts">
-          <div className="sc-wrap">
-            <button className="sc-link sc-title" onClick={() => editActivity(app, item)}>
-              {item.title}
+          <div className="sc-summary">
+            <div className="sc-wrap">
+              <button className="sc-link sc-title" onClick={() => editActivity(app, item)}>
+                {item.title}
+              </button>
+              <span className={'sc-pill sc-' + item.kind}>{kindLabels[item.kind]}</span>
+              {!pending && <span className="sc-small">{statusLabels[item.status]}</span>}
+            </div>
+            <button className="sc-link sc-org" onClick={() => openApp(app)}>
+              {app.company}
+              {app.role && ' · ' + app.role}
+              <ChevronRight size={13} />
             </button>
-            <span className={'sc-pill sc-' + item.kind}>{kindLabels[item.kind]}</span>
-            {!pending && <span className="sc-small">{statusLabels[item.status]}</span>}
+            {alerts.map((message, i) => (
+              <div key={i} className="sc-risk">
+                {message}
+              </div>
+            ))}
           </div>
-          <button className="sc-link sc-org" onClick={() => openApp(app)}>
-            {app.company}
-            {app.role && ' · ' + app.role}
-            <ChevronRight size={13} />
-          </button>
-          <div className="sc-time">{titleRange(item, user.timezone)}</div>
-          {item.duration && <div className="sc-important">{activityText(item, user.timezone)}</div>}
-          {!item.dateOnly && user.timezone !== item.timezone && (
-            <div className="sc-small">
-              {zoneLabel(item.timezone)} {titleRange(item, item.timezone)}
-            </div>
-          )}
-          {alerts.map((message, i) => (
-            <div key={i} className="sc-risk">
-              {message}
-            </div>
-          ))}
+          <div className="sc-timing">
+            <div className="sc-time">{titleRange(item, user.timezone)}</div>
+            {item.duration && (
+              <div className="sc-important">{activityText(item, user.timezone)}</div>
+            )}
+            {!item.dateOnly && user.timezone !== item.timezone && (
+              <div className="sc-small">
+                {zoneLabel(item.timezone)} {titleRange(item, item.timezone)}
+              </div>
+            )}
+          </div>
           {pending && (
             <div className="sc-wrap sc-actions">
+              {(item.kind === 'followup' || hasLink) && (
+                <div className="sc-wrap sc-options">
+                  {item.kind === 'followup' && (
+                    <button
+                      className="sc-link"
+                      disabled={busy}
+                      onClick={() => change(entry, 'postpone')}
+                    >
+                      <TimerReset size={14} />
+                      延后一天
+                    </button>
+                  )}
+                  {hasLink && (
+                    <a className="sc-link" target="_blank" rel="noreferrer" href={item.url}>
+                      <ExternalLink size={14} />
+                      打开链接
+                    </a>
+                  )}
+                </div>
+              )}
               <button className="sc-link" disabled={busy} onClick={() => change(entry, 'done')}>
                 <Check size={15} />
                 完成
               </button>
-              {item.kind === 'followup' && (
-                <button
-                  className="sc-link"
-                  disabled={busy}
-                  onClick={() => change(entry, 'postpone')}
-                >
-                  <TimerReset size={14} />
-                  延后一天
-                </button>
-              )}
-              {/^https?:\/\//i.test(item.url) && (
-                <a className="sc-link" target="_blank" rel="noreferrer" href={item.url}>
-                  <ExternalLink size={14} />
-                  打开链接
-                </a>
-              )}
               <button className="sc-link sc-org" onClick={() => editActivity(app, item)}>
                 编辑
               </button>

@@ -207,6 +207,7 @@ export function ActivityEditor(props: EditorProps) {
       : kindLabels[kind]
   return (
     <Modal
+      centered
       title={activity ? '编辑日程' : '新增日程'}
       open
       onCancel={close}
@@ -216,7 +217,6 @@ export function ActivityEditor(props: EditorProps) {
       closable={!busy}
       keyboard={!busy}
       footer={null}
-      className="sc-modal"
     >
       <form
         className="sc-editor"

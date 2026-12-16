@@ -91,6 +91,7 @@ export function Transfer({ apps, timezone, apply, undo, close, notify }: Props) 
   }
   return (
     <Modal
+      centered
       open
       width={760}
       title="从表格导入"
