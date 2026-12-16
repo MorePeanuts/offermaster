@@ -1,0 +1,17 @@
+{
+  "name": "@offermaster/contracts",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "exports": {
+    ".": "./dist/index.js",
+    "./api": "./dist/openapi.js"
+  },
+  "dependencies": {
+    "luxon": "^3.7.2",
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "@types/luxon": "^3.7.1"
+  }
+}

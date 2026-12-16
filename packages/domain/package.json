@@ -1,0 +1,16 @@
+{
+  "name": "@offermaster/domain",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "exports": {
+    ".": "./dist/index.js"
+  },
+  "dependencies": {
+    "@offermaster/contracts": "workspace:*",
+    "luxon": "^3.7.2"
+  },
+  "devDependencies": {
+    "@types/luxon": "^3.7.1"
+  }
+}

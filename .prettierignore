@@ -1,0 +1,5 @@
+**/dist/
+**/generated/
+packages/contracts/src/openapi.ts
+docs/openapi.json
+pnpm-lock.yaml

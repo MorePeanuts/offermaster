@@ -1,0 +1,18 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"]
+  },
+  "include": [
+    "apps/web/src",
+    "apps/web/vite.config.ts",
+    "**/*.test.ts",
+    "e2e",
+    "*.config.ts",
+    "packages/db/prisma.config.ts"
+  ],
+  "exclude": ["node_modules", "**/dist"]
+}
