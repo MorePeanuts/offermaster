@@ -1,5 +1,5 @@
 x-app: &app
-  image: offermaster:0.1
+  image: ${COMPOSE_PROJECT_NAME:-offermaster}-app:0.1
   build: .
   restart: unless-stopped
   init: true
@@ -13,8 +13,8 @@ x-app: &app
     SMTP_FROM: ${SMTP_FROM:-OfferMaster <notify@offermaster.test>}
     COOKIE_SECURE: ${COOKIE_SECURE:-false}
   depends_on:
-    db:
-      condition: service_healthy
+    migrate:
+      condition: service_completed_successfully
 
 services:
   db:
@@ -32,6 +32,16 @@ services:
       timeout: 3s
       retries: 20
 
+  migrate:
+    build:
+      context: .
+      target: migration
+    environment:
+      DATABASE_URL: postgresql://offermaster:${POSTGRES_PASSWORD:-local_offermaster}@db:5432/offermaster
+    depends_on:
+      db:
+        condition: service_healthy
+
   web:
     <<: *app
     ports:
@@ -45,7 +55,8 @@ services:
 
   worker:
     <<: *app
-    command: ["node","dist/server/worker.js"]
+    stop_grace_period: 45s
+    command: ["node","apps/worker/dist/main.js"]
 
   mailpit:
     image: axllent/mailpit:latest@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
@@ -63,7 +74,7 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    command: ["npm","test"]
+    command: ["pnpm","test"]
 
 volumes:
   data:

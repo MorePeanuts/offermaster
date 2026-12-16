@@ -2,7 +2,7 @@
 import { execFileSync } from 'node:child_process'
 import assert from 'node:assert/strict'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { emptyDraft } from '../shared/model.ts'
+import { emptyDraft } from '@offermaster/contracts'
 
 const base = 'http://127.0.0.1:13180/api/'
 const compose = (...args) =>

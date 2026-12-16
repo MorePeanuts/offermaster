@@ -9,3 +9,8 @@ test-results
 .DS_Store
 
 *.dump
+
+**/node_modules
+**/dist
+**/*.tsbuildinfo
+packages/db/src/generated
