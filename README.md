@@ -13,11 +13,12 @@ docker compose ps
 
 - 打开 [工作台](http://127.0.0.1:3180)，点击「注册账号」，填写邮箱和至少 8 位密码。无预置账号。无需验证邮箱即可使用手动管理和站内提醒。
 - 本机预览模式下，邮件只会进入 [Mailpit 收件箱](http://127.0.0.1:8180)。它能收到本部署所有账号的验证码与提醒，仅供个人开发或测试。请勿将它开放到公网。
-- 运行 `docker compose logs -f web worker` 查看服务日志。使用 `docker compose stop` 暂停，使用 `docker compose up -d --wait` 恢复。关闭浏览器不影响后台任务，关闭电脑、停止 Docker 或电脑休眠会推迟提醒。
+- 运行 `docker compose logs -f web api worker` 查看服务日志。使用 `docker compose stop` 暂停，使用 `docker compose up -d --wait` 恢复。关闭浏览器不影响后台任务，关闭电脑、停止 Docker 或电脑休眠会推迟提醒。
 - 数据保存在 Compose 的 `data` 卷。普通 `docker compose down` 保留该卷。不要使用带 `-v` 的删除命令，除非明确要清除所有数据。更新前请先备份。
 
 ~~~sh
-docker compose exec -T db pg_dump -U offermaster -d offermaster -Fc > offermaster-backup.dump
+umask 077
+docker compose exec -T db pg_dump -U offermaster -d offermaster -Fc > "offermaster-$(date +%Y%m%d-%H%M%S).dump"
 ~~~
 
 备份含隐私数据，保存在安全位置。CSV 只用于迁移所选申请与当前日程，无法还原账号、版本历史和投递状态。
@@ -49,34 +50,63 @@ docker compose exec -T db pg_dump -U offermaster -d offermaster -Fc > offermaste
 
 ## 工程与测试
 
-生产代码通过 Docker 构建、类型检查并运行。前端 React + Vite + Ant Design，后端 Node.js 24 + Express 5 + pg。前后端共享 TypeScript 数据结构、Zod 校验和 Luxon 时间计算。当前只有一个 Web 客户端和一个后台进程，采用单仓库 npm 锁文件、同源 JSON API 和 SQL 迁移。单个申请含版本号和内嵌日程，一次写入更新当前版本、历史及提醒。并发修改返回 409，重新核对后再保存。
+采用 TypeScript 模块化单体，使用 pnpm workspace 和 TypeScript 项目引用。Web、API、Worker 在 Compose 中各有独立的容器。浏览器通过 Caddy 加载静态文件，同源的 `/api/*` 由 Caddy 转发到 NestJS。API 和 Worker 使用同一份服务端镜像，独立启动。只有 Web 和本机邮件预览映射宿主机端口。
 
-| 目录 | 内容 |
+| 目录 | 职责 |
 | --- | --- |
-| shared | 领域类型、验证和时间语义 |
-| server | API、会话、PostgreSQL 迁移、SMTP 和 Worker |
-| web/applications | 看板、表格、表单、历史恢复 |
-| web/schedule | 工作台、日历、冲突检查和 ICS |
-| web/Transfer.tsx、web/csv.ts | 导入预览、映射与导出 |
-| e2e | 真实网页、API 与 SMTP 验收场景 |
+| [apps/web](apps/web) | React、Vite、Ant Design、TanStack Query、dnd-kit。看板、表格、日历、导入导出与浏览器交互 |
+| [apps/api](apps/api) | Node.js 24、NestJS。身份与会话、申请操作、工作台、历史和 OpenAPI，使用 Express 适配器 |
+| [apps/worker](apps/worker) | 扫描到期提醒、消费 pg-boss 作业、发送前复核、重试和会话清理 |
+| [packages/domain](packages/domain) | 阶段模板与操作、时间语义、日程冲突和提醒计算，供多端复用 |
+| [packages/contracts](packages/contracts) | 跨端数据类型、Zod 校验、生成的 HTTP 接口类型 |
+| [packages/db](packages/db) | Prisma 模型与迁移、PostgreSQL 连接、申请与日程映射、提醒同步 |
+| [packages/integrations](packages/integrations) | SMTP 和 pg-boss 适配器 |
+| [tests](tests)、[e2e](e2e) | HTTP 与数据库集成测试、浏览器端到端测试 |
 
-Vitest 单元和集成测试通过下列命令运行。集成测试创建随机临时 schema 并自动清理。直接在宿主机运行 npm test 时，缺少 TEST_DATABASE_URL 会跳过数据库测试。
+### 数据与升级
+
+一次申请是并发控制单位。更新时校验账号和版本，在同一事务内写入申请、日程、历史快照和提醒。过期更新返回 409 并触发客户端刷新。申请和日程的固定字段使用关系表，日期与精确时刻分别存为 DATE 和 TIMESTAMPTZ，保留原时区。自定义字段和完整的历史快照使用 JSONB。
+
+`reminders` 同时承担事务发件箱的职责。pg-boss 只接收提醒 ID，队列数据位于独立的 `pgboss` schema。队列去重与数据库租约共同控制重试。Worker 启动消费者并成功扫描一次后才通过健康检查，连续 30 秒没有成功扫描会返回异常。该检查不代表外部邮箱已收到邮件。
+
+**从旧版首次升级前先备份并停止旧进程。** 在原 Compose 项目和数据卷上执行，确保没有其他客户端正在写入。可提前运行 `docker compose build` 缩短停机时间。
 
 ~~~sh
-docker compose run --rm --build test
+docker compose stop web api worker
+umask 077
+docker compose exec -T db pg_dump -U offermaster -d offermaster -Fc > "offermaster-before-upgrade-$(date +%Y%m%d-%H%M%S).dump"
+# 确认备份成功后再继续
+docker compose up -d --build --wait
+docker compose logs migrate
+docker compose ps -a
 ~~~
 
-端到端测试使用独立 Compose 项目与数据卷，避免在日常账号的数据库中创建测试记录。请在默认 Mailpit 配置下运行。测试驱动使用本机 Node.js 24 和 Chrome，应用、数据库、邮件和后台进程均在 Docker 内。
+一次性 `migrate` 服务退出码为 0 后 API 和 Worker 才能启动。空库从第一条迁移开始执行。旧库先核对迁移记录和表列，再把原始 SQL 登记为 Prisma 基线。第二条迁移检查每个当前版本都有匹配的历史快照，拆分申请和日程，保留原始 ID、顺序、版本及提醒。发现不一致时检查迁移日志和备份，避免手动跳过迁移。新结构与旧代码不兼容，回退需将升级前备份还原到独立空库，再用旧镜像连接验证。
+
+### 契约与回归
+
+[本机 OpenAPI](http://127.0.0.1:3180/api/openapi.json) 与仓库中的 [OpenAPI 文档](docs/openapi.json) 同源。服务部署仅需 Docker。要修改接口或运行浏览器测试，宿主机使用 Node.js 24 和 `package.json` 固定的 pnpm 10。首次安装后执行 `pnpm check` 生成 Prisma Client 并编译共享包。修改 Nest 控制器或校验模型后运行 `pnpm openapi`，提交更新的文档和 [客户端类型](packages/contracts/src/openapi.ts)。镜像构建会检查类型与接口是否同步。
 
 ~~~sh
-npm ci --ignore-scripts
+pnpm install --frozen-lockfile
+pnpm check
+pnpm openapi:check
+pnpm format:check
+~~~
+
+Vitest 集成测试使用随机 PostgreSQL schema 并自动清理。宿主机运行 `pnpm test` 时，未配置 TEST_DATABASE_URL 会跳过数据库测试。以下命令用独立的验收项目运行完整测试，使用默认 Mailpit 和本机 Chrome。浏览器测试会创建测试账号，勿指向日常数据库。
+
+~~~sh
 WEB_PORT=13180 MAILPIT_PORT=18180 docker compose -p offermaster-qa up -d --build --wait
-BASE_URL=http://127.0.0.1:13180 MAILPIT_URL=http://127.0.0.1:18180 npm run e2e
+WEB_PORT=13180 MAILPIT_PORT=18180 docker compose -p offermaster-qa run --rm --build test
+BASE_URL=http://127.0.0.1:13180 MAILPIT_URL=http://127.0.0.1:18180 pnpm e2e
 node scripts/check-restart.mjs
 WEB_PORT=13180 MAILPIT_PORT=18180 docker compose -p offermaster-qa down
 ~~~
 
 重启检查只作用于 offermaster-qa。它先停止 Worker，在停止期间写入两条已错过提前量的提醒，再重启整个验收环境，检查会话、申请和合并后的通知。Playwright 的 trace 和截图可能含测试账号信息，默认不纳入 Git。
+
+[旧版迁移样例](scripts/legacy-fixture.mjs) 只用于独立空白测试库。在旧版 Web 容器内通过标准输入运行 `node --input-type=module - seed`，保持旧 Worker 停止。升级并启动新版 Worker 后，在新版 API 容器内对同一脚本运行 `node --input-type=module -`，核对原密码登录、两版快照、自定义字段、日程和已到期的站内通知。
 
 ## 后续版本
 

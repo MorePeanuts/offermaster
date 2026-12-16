@@ -160,9 +160,13 @@ Web / 小程序 / App → REST API → 用户手动保存 ───────�
 | 部署与质量 | pnpm workspace、Docker Compose、反向代理、托管 PostgreSQL、Vitest、Playwright | 开发期先保证数据库迁移、可恢复备份、提醒监控、端到端回归。生产环境配置独立密钥和告警 |
 | 后续终端 | 小程序优先原生 TypeScript，App 候选 React Native | 复用协议、类型和校验；根据微信订阅及系统分享、推送需求独立设计界面。先验证手机 Web 能解决多少需求 |
 
-若团队更熟悉 Python，FastAPI + SQLAlchemy 也可承载同一业务边界。当前无需为调用模型维护两套后端。暂缓微服务、独立工作流引擎及复杂 Agent 编排，先用有限操作集合和可重复测试的决策逻辑。
+### Web 内测版的实现边界
 
-建议目录为 apps/web、apps/api、apps/worker、packages/domain、packages/contracts、packages/db、packages/integrations。业务模块按身份、申请、日程、提议、通知和渠道划分。只能通过业务服务修改正式数据，客户端、模型和渠道适配器均不能直接写业务表。
+当前实现使用上表的 TypeScript 技术栈。pnpm workspace 下的 `apps/web`、`apps/api`、`apps/worker` 由 Docker Compose 分别启动。Caddy 提供静态资源并转发同源请求。NestJS 的身份和申请模块负责会话、权限、版本校验及事务。Web 从 [OpenAPI](openapi.json) 生成的类型调用 REST 接口。部署、测试和升级步骤见 [工程说明](../README.md#工程与测试)。
+
+`packages/contracts` 管理跨端协议与校验，`packages/domain` 管理阶段模板、日期与提醒规则，`packages/db` 管理 Prisma 与数据迁移，`packages/integrations` 封装 SMTP 和 pg-boss。当前申请和日程已分表，计划和当前环节暂为申请上的文本字段。提醒表同时负责事务发件箱，pg-boss 只传递提醒 ID。
+
+下方模型描述目标能力。独立的计划与环节实体、附件、变更提议、MCP 和外部渠道仍属后续版本。新增智能入口时，由提议服务记录变更与证据，默认等待用户确认，应用前再次检查权限和版本。客户端、模型和渠道适配器均不能直接写业务表。
 
 ### 核心数据模型
 
