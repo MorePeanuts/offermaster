@@ -1,61 +1,89 @@
-import express, { type ErrorRequestHandler } from 'express'
-import type { Pool } from 'pg'
-import { ZodError } from 'zod'
-import { auth } from './auth.js'
-import { applicationRoutes } from './applications.js'
-import { HttpError } from './errors.js'
-import { mailMode, type SendEmail } from './mail.js'
+import 'reflect-metadata'
+import { Controller, Get, Inject, Module, type INestApplication } from '@nestjs/common'
+import { NestFactory } from '@nestjs/core'
+import type { NestExpressApplication } from '@nestjs/platform-express'
+import { ApiTags } from '@nestjs/swagger'
+import type { PrismaClient } from '@offermaster/db'
+import type { SendEmail } from '@offermaster/integrations'
+import express, { type RequestHandler } from 'express'
+import { rateLimit } from 'express-rate-limit'
+import { AuthModule } from './auth/auth.module.js'
+import { Public } from './auth/session.guard.js'
+import { ApplicationsModule } from './applications/applications.module.js'
+import { DATABASE, InfrastructureModule } from './infrastructure.module.js'
+import { HttpErrors } from './errors.js'
+import { Output, createDocument } from './openapi.js'
 
-export function createApp(pool: Pool, send?: SendEmail) {
-  const app = express()
-  app.disable('x-powered-by')
-  app.use((_req, res, next) => {
-    res.set('X-Content-Type-Options', 'nosniff')
-    res.set('X-Frame-Options', 'DENY')
-    res.set('Referrer-Policy', 'no-referrer')
-    res.set(
-      'Content-Security-Policy',
-      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; object-src 'none'",
-    )
-    next()
-  })
-  app.use('/api', (req, res, next) => {
-    res.set('Cache-Control', 'no-store')
-    // Cross-origin scripts cannot issue JSON requests without a CORS preflight.
-    if (
-      !['HEAD', 'GET'].includes(req.method) &&
-      (!req.is('application/json') || req.get('Sec-Fetch-Site') === 'cross-site')
-    ) {
-      throw new HttpError(415, '请使用同源 JSON 请求')
-    }
-    next()
-  })
-  app.get('/api/health', async (_req, res) => {
-    await pool.query('SELECT 1')
-    res.json({ ok: true })
-  })
-  app.use(
-    '/api',
-    express.json({ limit: '5mb' }),
-    auth(pool, send),
-    applicationRoutes(pool, mailMode(send)),
-    (_req, res) => res.status(404).json({ message: '接口不存在' }),
-  )
-  app.use(express.static('dist/web'))
-  const errors: ErrorRequestHandler = (error, _req, res, _next) => {
-    if (error instanceof HttpError) res.status(error.status).json({ message: error.message })
-    else if (error instanceof ZodError) {
-      const issue = error.issues[0]
-      const hint = issue.code === 'custom' ? issue.message : '请检查必填项、格式或长度'
-      res.status(400).json({ message: `${hint}（${issue.path.join('.') || '输入数据'}）` })
-    } else if (error.status === 413) res.status(413).json({ message: '单次提交不能超过 5 MB' })
-    else if (error.status === 400 || error.code === '22P05' || error.code === '22P02') {
-      res.status(400).json({ message: '请求数据格式有误，或包含不支持的字符' })
-    } else {
-      console.error('Request error', error.name, error.code)
-      res.status(500).json({ message: '服务器错误，请稍后重试' })
-    }
+export { createDocument }
+
+@ApiTags('系统')
+@Controller()
+class HealthController {
+  constructor(@Inject(DATABASE) private readonly db: PrismaClient) {}
+  @Public()
+  @Get('health')
+  @Output('Health')
+  async health() {
+    await this.db.$queryRaw`SELECT 1`
+    return { ok: true }
   }
-  app.use(errors)
+}
+
+@Module({ imports: [AuthModule, ApplicationsModule], controllers: [HealthController] })
+class AppModule {}
+
+const headers: RequestHandler = (_req, res, next) => {
+  res.set({
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'no-referrer',
+    'Content-Security-Policy':
+      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; object-src 'none'",
+  })
+  next()
+}
+
+const sameOrigin: RequestHandler = (req, res, next) => {
+  res.set('Cache-Control', 'no-store')
+  if (
+    !['HEAD', 'GET'].includes(req.method) &&
+    (!req.is('application/json') || req.get('Sec-Fetch-Site') === 'cross-site')
+  ) {
+    res.status(415).json({ message: '请使用同源 JSON 请求' })
+    return
+  }
+  next()
+}
+
+export async function createApp(db: PrismaClient, send?: SendEmail): Promise<INestApplication> {
+  const app = await NestFactory.create<NestExpressApplication>(
+    {
+      module: AppModule,
+      imports: [InfrastructureModule.register(db, send)],
+    },
+    {
+      logger: ['warn', 'error'],
+      abortOnError: false,
+      bodyParser: false,
+    },
+  )
+  app.disable('x-powered-by')
+  app.setGlobalPrefix('api')
+  app.use(headers)
+  app.use('/api', sameOrigin, express.json({ limit: '5mb' }))
+  app.use(
+    ['/api/login', '/api/register'],
+    rateLimit({
+      windowMs: 60_000,
+      limit: 30,
+      message: { message: '尝试次数过多，请稍后再试' },
+    }),
+  )
+  app.useGlobalFilters(new HttpErrors())
+  app.useStaticAssets(process.env.WEB_ROOT || 'apps/web/dist')
+  const document = createDocument(app)
+  app
+    .getHttpAdapter()
+    .get('/api/openapi.json', (_req, res) => app.getHttpAdapter().reply(res, document, 200))
   return app
 }

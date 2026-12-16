@@ -1,19 +1,16 @@
-import { once } from 'node:events'
 import { randomUUID } from 'node:crypto'
-import type { Server } from 'node:http'
-import type { AddressInfo } from 'node:net'
-import type { Pool } from 'pg'
+import type { INestApplication } from '@nestjs/common'
+import { setupTestDb, type PrismaClient } from '@offermaster/db'
 import { beforeAll, afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { emptyDraft, type Activity, type Application, type Workspace } from '@offermaster/contracts'
-import { createApp } from './api.js'
-import { migrate, openDatabase } from './db.js'
-import { deliverOne } from './delivery.js'
+import { createApp } from '../apps/api/src/api.js'
+import { deliverOne } from '../apps/worker/src/delivery.js'
 
 const url = process.env.TEST_DATABASE_URL
-const schema = 'test_' + randomUUID().replaceAll('-', '')
 let base: string
-let pool: Pool
-let server: Server
+let pool: PrismaClient
+let testDb: Awaited<ReturnType<typeof setupTestDb>>
+let server: INestApplication
 const outbox: string[] = []
 const capture = async (_to: string, _subject: string, text: string) => {
   outbox.push(text)
@@ -21,10 +18,10 @@ const capture = async (_to: string, _subject: string, text: string) => {
 const job = (company = '云野') => ({ ...emptyDraft(), company })
 
 async function start() {
-  server?.close()
-  server = createApp(pool, capture).listen(0, '127.0.0.1')
-  await once(server, 'listening')
-  base = 'http://127.0.0.1:' + (server.address() as AddressInfo).port + '/api'
+  await server?.close()
+  server = await createApp(pool, capture)
+  await server.listen(0, '127.0.0.1')
+  base = (await server.getUrl()) + '/api'
 }
 
 function browser() {
@@ -53,35 +50,20 @@ function browser() {
 
 describe.skipIf(!url)('HTTP + PostgreSQL + durable reminders', () => {
   beforeAll(async () => {
-    const admin = openDatabase(url)
-    try {
-      await admin.query('CREATE SCHEMA ' + schema)
-    } finally {
-      await admin.end()
-    }
-    pool = openDatabase(url, schema)
-    expect((await pool.query('SELECT current_schema() AS name')).rows[0].name).toBe(schema)
-    await Promise.all([migrate(pool), migrate(pool)])
+    testDb = await setupTestDb(url!)
+    pool = testDb.db
     await start()
   })
 
   afterAll(async () => {
-    server?.close()
-    if (pool) {
-      try {
-        await pool.query('DROP SCHEMA ' + schema + ' CASCADE')
-      } finally {
-        await pool.end()
-      }
-    }
+    await server?.close()
+    await testDb?.cleanup()
   })
 
   beforeEach(async () => {
-    // All test clients use this suite's private schema, never public tables.
-    if ((await pool.query('SELECT current_schema() AS name')).rows[0].name !== schema) {
-      throw new Error('Unexpected test schema')
-    }
-    await pool.query('TRUNCATE ' + schema + '.users CASCADE')
+    const [current] = await pool.$queryRaw<{ name: string }[]>`SELECT current_schema() AS name`
+    expect(current.name).toBe(testDb.schema)
+    await pool.user.deleteMany()
     outbox.length = 0
   })
 
@@ -169,27 +151,25 @@ describe.skipIf(!url)('HTTP + PostgreSQL + durable reminders', () => {
     const draft = { ...job(), activities: [activity] }
     const app = await request<Application>('/apps', draft, 200)
     const path = '/apps/' + app.id
-    expect((await pool.query("SELECT * FROM reminders WHERE status='pending'")).rowCount).toBe(2)
+    expect(await pool.reminder.count({ where: { status: 'pending' } })).toBe(2)
     activity.start = new Date(Date.now() + 1800_000).toISOString()
     await request(path, { version: 1, draft, label: '改期' }, 200, 'PUT')
-    expect((await pool.query("SELECT * FROM reminders WHERE status='cancelled'")).rowCount).toBe(2)
+    expect(await pool.reminder.count({ where: { status: 'cancelled' } })).toBe(2)
     await request(
       path,
       { version: 2, draft: { ...draft, role: '设计师' }, label: '修改岗位' },
       200,
       'PUT',
     )
-    expect((await pool.query("SELECT * FROM reminders WHERE status='pending'")).rowCount).toBe(2)
-    await pool.query(
-      "UPDATE reminders SET status='sending',token=gen_random_uuid() WHERE status='pending' AND run_at<=now()",
-    )
+    expect(await pool.reminder.count({ where: { status: 'pending' } })).toBe(2)
+    await pool.$executeRaw`UPDATE reminders SET status='sending',token=gen_random_uuid() WHERE status='pending' AND run_at<=now()`
     const broken = async () => {
       throw new Error('SMTP temporarily offline')
     }
     expect(await deliverOne(pool, broken)).toBe(true)
     const inbox = async () => (await request<Workspace>('/workspace')).notices
     expect(await inbox()).toHaveLength(1)
-    await pool.query("UPDATE reminders SET run_at=now() WHERE attempts=1 AND status='pending'")
+    await pool.$executeRaw`UPDATE reminders SET run_at=now() WHERE attempts=1 AND status='pending'`
     await Promise.all([deliverOne(pool, capture), deliverOne(pool, capture)])
     expect(outbox).toHaveLength(1)
     expect(outbox[0]).toContain('二面')
@@ -199,9 +179,9 @@ describe.skipIf(!url)('HTTP + PostgreSQL + durable reminders', () => {
     activity.status = 'done'
     await request(path, { version: 3, draft, label: '完成二面' }, 200, 'PUT')
     expect(await inbox()).toEqual([])
-    expect((await pool.query("SELECT * FROM reminders WHERE status='pending'")).rowCount).toBe(0)
+    expect(await pool.reminder.count({ where: { status: 'pending' } })).toBe(0)
     await request(path, { version: 4 }, 204, 'DELETE')
-    expect((await pool.query('SELECT * FROM reminders WHERE app_id=$1', [app.id])).rowCount).toBe(0)
+    expect(await pool.reminder.count({ where: { appId: app.id } })).toBe(0)
   })
 
   it('requires fresh verification when moving from Mailpit to real SMTP', async () => {
@@ -280,13 +260,10 @@ describe.skipIf(!url)('HTTP + PostgreSQL + durable reminders', () => {
     const expired = { ...event, id: randomUUID(), title: '已失效' }
     const app = await request<Application>('/apps', { ...job(), activities: [event, expired] }, 200)
     // Simulate 3 hours of downtime on the durable queue; only one event is still actionable.
-    await pool.query(
-      `UPDATE reminders SET due_at=due_at-interval '3 hours',
+    await pool.$executeRaw`UPDATE reminders SET due_at=due_at-interval '3 hours',
       run_at=run_at-interval '3 hours',
-      expires_at=CASE WHEN activity_id=$1 THEN now()-interval '1 hour' ELSE expires_at END
-      WHERE app_id=$2`,
-      [expired.id, app.id],
-    )
+      expires_at=CASE WHEN activity_id=${expired.id}::uuid THEN now()-interval '1 hour' ELSE expires_at END
+      WHERE app_id=${app.id}::uuid`
     await Promise.all(Array.from({ length: 6 }, () => deliverOne(pool, capture)))
     expect(await deliverOne(pool, capture)).toBe(false)
     const notices = (await request<Workspace>('/workspace')).notices
