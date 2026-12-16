@@ -206,7 +206,8 @@ button svg {
 .search-trigger kbd {
   margin-left: auto;
   padding: 0 5px;
-  font: 12px/1.6 inherit;
+  font-size: 12px;
+  line-height: 1.6;
   border-radius: 5px;
   background: white;
   border: 1px solid var(--line);
