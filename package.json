@@ -1,0 +1,45 @@
+{
+  "name": "offermaster",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.14"
+  },
+  "scripts": {
+    "build": "npm run check && tsc -p tsconfig.server.json && vite build",
+    "check": "tsc --noEmit",
+    "test": "vitest run",
+    "e2e": "playwright test"
+  },
+  "dependencies": {
+    "antd": "^6.0.0",
+    "cookie": "^1.0.2",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.1.0",
+    "lucide-react": "^0.562.0",
+    "luxon": "^3.7.2",
+    "nodemailer": "^8.0.0",
+    "papaparse": "^5.5.3",
+    "pg": "^8.16.3",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.57.0",
+    "@types/express": "^5.0.5",
+    "@types/luxon": "^3.7.1",
+    "@types/node": "^24.10.0",
+    "@types/nodemailer": "^7.0.0",
+    "@types/papaparse": "^5.3.16",
+    "@types/pg": "^8.15.6",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^5.1.0",
+    "prettier": "^3.7.3",
+    "typescript": "~5.9.3",
+    "vite": "^7.2.0",
+    "vitest": "^4.0.15"
+  }
+}
