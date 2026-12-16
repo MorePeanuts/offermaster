@@ -1,3 +1,5 @@
+import { Button, Input, Select } from 'antd'
+import { options } from '../controls'
 import { useEffect, useState } from 'react'
 import {
   ArrowDownToLine,
@@ -87,125 +89,99 @@ export function Applications(props: BoardProps) {
           <span className="om-total">{filtered.length}</span>
         </div>
         <div className="om-inline">
-          <button className="om-button" onClick={props.openImport}>
+          <Button onClick={props.openImport}>
             <ArrowUpFromLine size={15} />
             导入
-          </button>
-          <button
-            className="om-button"
+          </Button>
+          <Button
             onClick={() => props.exportCsv(filtered)}
             disabled={!filtered.length}
             title="导出当前筛选结果"
           >
             <ArrowDownToLine size={15} />
             导出
-          </button>
+          </Button>
         </div>
       </header>
 
       <div className="om-tools">
         <div className="om-switch">
-          <button aria-pressed={view === 'board'} onClick={() => setView('board')}>
+          <Button type="text" aria-pressed={view === 'board'} onClick={() => setView('board')}>
             <Columns3 size={15} />
             看板
-          </button>
-          <button aria-pressed={view === 'table'} onClick={() => setView('table')}>
+          </Button>
+          <Button type="text" aria-pressed={view === 'table'} onClick={() => setView('table')}>
             <Table2 size={15} />
             表格
-          </button>
+          </Button>
         </div>
-        <label className="om-search">
-          <Search size={16} />
-          <input
-            type="search"
-            placeholder="搜索公司、岗位、标签"
-            aria-label="搜索申请"
-            value={filter.search}
-            onChange={(e) => set('search', e.target.value)}
-          />
-        </label>
-        <select
+        <Input
+          className="om-search"
+          prefix={<Search size={16} />}
+          allowClear
+          placeholder="搜索公司、岗位、标签"
+          aria-label="搜索申请"
+          value={filter.search}
+          onChange={(e) => set('search', e.target.value)}
+        />
+        <Select
           aria-label="申请计划"
+          showSearch={{ optionFilterProp: 'label' }}
           value={filter.plan}
-          onChange={(e) => set('plan', e.target.value)}
-        >
-          <option value="">全部计划</option>
-          {plans.map((p) => (
-            <option key={p}>{p}</option>
-          ))}
-        </select>
-        <select
+          onChange={(v) => set('plan', v)}
+          options={[{ value: '', label: '全部计划' }, ...options(plans)]}
+        />
+        <Select
           aria-label="申请类型"
           value={filter.type}
-          onChange={(e) => set('type', e.target.value)}
-        >
-          <option value="">全部类型</option>
-          {types.map((t) => (
-            <option key={t}>{t}</option>
-          ))}
-        </select>
-        <select
+          onChange={(v) => set('type', v)}
+          options={[{ value: '', label: '全部类型' }, ...options(types)]}
+        />
+        <Select
           aria-label="申请状态"
           value={filter.status}
-          onChange={(e) => set('status', e.target.value)}
-        >
-          <option value="open">未结束</option>
-          {Object.entries(statuses).map(([k, v]) => (
-            <option value={k} key={k}>
-              {v}
-            </option>
-          ))}
-          <option value="">所有状态</option>
-        </select>
-        <button
-          className="om-button"
-          aria-expanded={expanded}
-          onClick={() => setExpanded(!expanded)}
-        >
+          onChange={(v) => set('status', v)}
+          options={[
+            { value: 'open', label: '未结束' },
+            ...Object.entries(statuses).map(([value, label]) => ({ value, label })),
+            { value: '', label: '所有状态' },
+          ]}
+        />
+        <Button aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
           <SlidersHorizontal size={15} />
           筛选{hiddenFilters > 0 && ' · ' + hiddenFilters}
-        </button>
+        </Button>
         {activeFilter && (
-          <button className="om-link" onClick={clear}>
+          <Button type="link" onClick={clear}>
             <X size={14} />
             清空
-          </button>
+          </Button>
         )}
       </div>
       {expanded && (
         <div className="om-tools">
-          <select
+          <Select
             aria-label="筛选阶段"
             value={filter.stage}
-            onChange={(e) => set('stage', e.target.value)}
-          >
-            <option value="">全部阶段</option>
-            {stages.map((s) => (
-              <option key={s}>{s}</option>
-            ))}
-          </select>
-          <select
+            onChange={(v) => set('stage', v)}
+            options={[{ value: '', label: '全部阶段' }, ...options(stages)]}
+          />
+          <Select
             aria-label="下一步"
+            showSearch={{ optionFilterProp: 'label' }}
             value={filter.waiting}
-            onChange={(e) => set('waiting', e.target.value)}
-          >
-            <option value="">所有下一步</option>
-            {waiting.map((w) => (
-              <option key={w}>{w}</option>
-            ))}
-          </select>
-          <select
+            onChange={(v) => set('waiting', v)}
+            options={[{ value: '', label: '所有下一步' }, ...options(waiting)]}
+          />
+          <Select
             aria-label="筛选时间"
             value={filter.time}
-            onChange={(e) => set('time', e.target.value)}
-          >
-            <option value="">不限时间</option>
-            {Object.entries(choices).map(([k, v]) => (
-              <option value={k} key={k}>
-                {v}
-              </option>
-            ))}
-          </select>
+            onChange={(v) => set('time', v)}
+            options={[
+              { value: '', label: '不限时间' },
+              ...Object.entries(choices).map(([value, label]) => ({ value, label })),
+            ]}
+          />
           <SavedFilters
             key={props.user.email}
             email={props.user.email}
@@ -223,22 +199,20 @@ export function Applications(props: BoardProps) {
             <p>只填公司或项目名就能建卡，后续随时补充岗位、面试与提醒。</p>
           </div>
           <div className="om-inline">
-            <button className="om-button primary" onClick={() => add()}>
+            <Button type="primary" onClick={() => add()}>
               <Plus size={16} />
               新建申请
-            </button>
-            <button className="om-button" onClick={props.openImport}>
-              从表格粘贴
-            </button>
+            </Button>
+            <Button onClick={props.openImport}>从表格粘贴</Button>
           </div>
         </div>
       )}
       {apps.length > 0 && !filtered.length && (
         <div className="om-no-results">
           暂无符合条件的申请
-          <button className="om-link" onClick={clear}>
+          <Button type="link" onClick={clear}>
             清空筛选
-          </button>
+          </Button>
         </div>
       )}
       {view === 'board' ? (

@@ -1,10 +1,11 @@
 import { targetMs } from '@offermaster/domain'
 import { useMemo, useState } from 'react'
-import { Modal, Select } from 'antd'
+import { Button, Checkbox, Input, InputNumber, Modal, Segmented, Select, Switch } from 'antd'
+import { CalendarPicker, confirmPicker, pickerValue, ZoneSelect } from '../controls'
 import { AlarmClock, CalendarPlus, Check, ExternalLink, Plus, TriangleAlert } from 'lucide-react'
 import type { Activity } from '@offermaster/contracts'
 import type { EditorProps } from '../props'
-import { candidates, timezoneChoices, zoneLabel } from './dates'
+import { candidates, zoneLabel } from './dates'
 import { buildActivity, defaultReminders, formValues, offsetLabel } from './form'
 import {
   conflictChecker,
@@ -44,44 +45,43 @@ function ReminderPicker({ selected, set }: { selected: number[]; set: (next: num
   return (
     <div className="sc-wrap">
       {choices.map((n) => (
-        <button
-          type="button"
+        <Button
+          htmlType="button"
           key={n}
           className="sc-choice"
+          size="small"
           aria-pressed={selected.includes(n)}
           disabled={!selected.includes(n) && selected.length >= 10}
           onClick={() => toggle(n)}
         >
           {offsetLabel(n)}
-        </button>
+        </Button>
       ))}
       <div className="sc-custom">
-        <input
-          className="sc-input"
-          type="number"
-          min="0"
-          max="10080"
-          value={extra}
+        <InputNumber
+          size="small"
+          controls={false}
+          changeOnBlur={false}
+          value={extra === '' ? null : Number(extra)}
           name="customMinutes"
           aria-label="自定义提前分钟数"
           placeholder="分钟"
-          onChange={(e) => setExtra(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              e.preventDefault()
-              addExtra()
-            }
+          onChange={(n) => setExtra(n?.toString() ?? '')}
+          onPressEnter={(e) => {
+            e.preventDefault()
+            addExtra()
           }}
         />
-        <button
-          type="button"
+        <Button
+          htmlType="button"
           className="sc-choice"
+          size="small"
           disabled={!valid || selected.includes(minutes) || selected.length >= 10}
           aria-label="添加自定义提醒"
           onClick={addExtra}
         >
           <Plus size={14} />
-        </button>
+        </Button>
       </div>
     </div>
   )
@@ -93,14 +93,6 @@ export function ActivityEditor(props: EditorProps) {
   const [owner, setOwner] = useState(app.id)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const zones = useMemo(
-    () =>
-      timezoneChoices(form.timezone).map((z) => ({
-        value: z,
-        label: zoneLabel(z) === z ? z : zoneLabel(z) + ' · ' + z,
-      })),
-    [form.timezone],
-  )
   const conflicts = useMemo(
     () => conflictChecker(entriesOf(props.apps), user.timezone),
     [props.apps, user.timezone],
@@ -128,35 +120,56 @@ export function ActivityEditor(props: EditorProps) {
   function timeInput(field: 'start' | 'end', label: string) {
     const offset = field === 'start' ? 'startOffset' : 'endOffset'
     const options = dateOnly ? [] : candidates(form[field], timezone)
+    const dateLabel = dateOnly
+      ? label
+      : label.includes('时间')
+        ? label.replace('时间', '日期')
+        : label + '日期'
+    const [date, time] = form[field].split('T')
+    const change = (value: string) => update({ [field]: value, [offset]: undefined })
     return (
       <div className="sc-field">
-        <label>
-          {label}
-          <input
-            className="sc-input"
-            value={form[field]}
-            type={dateOnly ? 'date' : 'datetime-local'}
-            required={field === 'start' || windowed}
-            onChange={(e) => update({ [field]: e.target.value, [offset]: undefined })}
-          />
-        </label>
-        {options.length > 1 && (
-          <select
-            className="sc-input"
-            aria-label={label + '的 UTC 偏移'}
-            required
-            value={form[offset] ?? ''}
-            onChange={(e) =>
-              update({ [offset]: e.target.value ? Number(e.target.value) : undefined })
+        <label htmlFor={'sc-' + field}>{label}</label>
+        <div className={dateOnly ? 'sc-day-input' : 'sc-datetime'}>
+          <CalendarPicker
+            onKeyDown={confirmPicker}
+            id={'sc-' + field}
+            aria-label={dateLabel}
+            format="yyyy-MM-dd"
+            value={pickerValue(date)}
+            placeholder="选择日期"
+            onChange={(day) =>
+              change(!day ? '' : day.toISODate()! + (dateOnly ? '' : 'T' + (time || '09:00')))
             }
-          >
-            <option value="">选择夏令时偏移</option>
-            {options.map((option) => (
-              <option key={option.offset} value={option.offset}>
-                UTC{option.toFormat('ZZ')}
-              </option>
-            ))}
-          </select>
+          />
+          {!dateOnly && (
+            <CalendarPicker.TimePicker
+              onKeyDown={confirmPicker}
+              aria-label={label}
+              format="HH:mm"
+              needConfirm={false}
+              showNow={false}
+              allowClear={false}
+              placeholder="时间"
+              value={time ? pickerValue('2000-01-01T' + time) : null}
+              onChange={(clock) => {
+                const day = date || form.start.slice(0, 10)
+                if (clock && day) change(day + 'T' + clock.toFormat('HH:mm'))
+              }}
+            />
+          )}
+        </div>
+        {options.length > 1 && (
+          <Select<number>
+            aria-label={label + '的 UTC 偏移'}
+            placeholder="选择夏令时偏移"
+            value={form[offset]}
+            onChange={(v) => update({ [offset]: v })}
+            options={options.map((option) => ({
+              value: option.offset,
+              label: 'UTC' + option.toFormat('ZZ'),
+            }))}
+          />
         )}
       </div>
     )
@@ -175,8 +188,17 @@ export function ActivityEditor(props: EditorProps) {
     if (!current) return setError('关联申请已不存在，请重新选择')
     if (!preview) return setError(invalid)
     if (!preview.title) return setError('请填写日程名称')
-    // Pressing Save directly after typing a custom offset should not discard the reminder.
-    const custom = new FormData(element).get('customMinutes')
+    // InputNumber may still display unparsed text while onChange holds the last valid value.
+    const data = new FormData(element)
+    const duration = data.get('duration')
+    if (duration && Number(duration) !== preview.duration)
+      return setError('作答时长应为 1 到 10080 的整数')
+    const custom = data.get('customMinutes')
+    if (
+      custom &&
+      (!Number.isInteger(Number(custom)) || Number(custom) < 0 || Number(custom) > 10080)
+    )
+      return setError('自定义提前分钟数应为 0 到 10080 的整数')
     if (custom && !preview.reminders.includes(Number(custom))) {
       if (preview.reminders.length >= 10) return setError('单个日程最多设置 10 个提前提醒')
       preview = { ...preview, reminders: [...preview.reminders, Number(custom)] }
@@ -247,30 +269,22 @@ export function ActivityEditor(props: EditorProps) {
               />
             </div>
           )}
-          <div className="sc-tabs">
-            {(Object.keys(kindLabels) as Activity['kind'][]).map((k) => (
-              <button
-                type="button"
-                key={k}
-                aria-pressed={k === kind}
-                onClick={() => {
-                  if (k !== kind)
-                    update({
-                      kind: k,
-                      reminders: defaultReminders[k],
-                      remindOnOpen: k === 'window',
-                    })
-                }}
-              >
-                {kindLabels[k]}
-              </button>
-            ))}
-          </div>
+          <Segmented<Activity['kind']>
+            block
+            aria-label="日程类型"
+            value={kind}
+            options={(Object.keys(kindLabels) as Activity['kind'][]).map((value) => ({
+              value,
+              label: kindLabels[value],
+            }))}
+            onChange={(k) =>
+              update({ kind: k, reminders: defaultReminders[k], remindOnOpen: k === 'window' })
+            }
+          />
           <div className="sc-columns sc-name">
             <label className="sc-field">
               日程名称
-              <input
-                className="sc-input"
+              <Input
                 required
                 maxLength={200}
                 value={form.title}
@@ -280,37 +294,34 @@ export function ActivityEditor(props: EditorProps) {
             </label>
             <label className="sc-field">
               状态
-              <select
-                className="sc-input"
+              <Select<Activity['status']>
+                aria-label="状态"
                 value={form.status}
-                onChange={(e) => update({ status: e.target.value as Activity['status'] })}
-              >
-                {Object.entries(statusLabels).map(([k, v]) => (
-                  <option key={k} value={k}>
-                    {v}
-                  </option>
-                ))}
-              </select>
+                onChange={(status) => update({ status })}
+                options={Object.entries(statusLabels).map(([value, label]) => ({
+                  value: value as Activity['status'],
+                  label,
+                }))}
+              />
             </label>
           </div>
           <div className="sc-split">
-            <label className="sc-tick">
-              <input
-                type="checkbox"
+            <div className="sc-tick">
+              <Switch
+                id="sc-date-only"
+                aria-label="仅日期"
                 checked={dateOnly}
-                onChange={(e) => precision(e.target.checked)}
+                onChange={precision}
               />
-              仅日期
-            </label>
-            <Select
-              aria-label="日程时区"
+              <label htmlFor="sc-date-only">仅日期</label>
+            </div>
+            <ZoneSelect
+              label="日程时区"
               className="sc-zone"
-              showSearch={{ optionFilterProp: 'label' }}
               value={timezone}
               onChange={(value) =>
                 update({ timezone: value, startOffset: undefined, endOffset: undefined })
               }
-              options={zones}
             />
           </div>
           <div className={showEnd ? 'sc-columns' : ''}>
@@ -329,14 +340,12 @@ export function ActivityEditor(props: EditorProps) {
           {windowed && !dateOnly && (
             <label className="sc-field">
               作答时长（分钟，选填）
-              <input
-                type="number"
-                min="1"
-                max="10080"
-                className="sc-input"
+              <InputNumber
+                name="duration"
+                changeOnBlur={false}
                 placeholder="要求截止前交卷时填写，仅须登录请留空"
-                value={form.duration}
-                onChange={(e) => update({ duration: e.target.value })}
+                value={form.duration ? Number(form.duration) : null}
+                onChange={(v) => update({ duration: v?.toString() ?? '' })}
               />
             </label>
           )}
@@ -362,14 +371,12 @@ export function ActivityEditor(props: EditorProps) {
                   提醒 · {targetDescription}
                 </strong>
                 {windowed && (
-                  <label className="sc-tick">
-                    <input
-                      type="checkbox"
-                      checked={!!form.remindOnOpen}
-                      onChange={(e) => update({ remindOnOpen: e.target.checked })}
-                    />
+                  <Checkbox
+                    checked={!!form.remindOnOpen}
+                    onChange={(e) => update({ remindOnOpen: e.target.checked })}
+                  >
                     开放时提醒
-                  </label>
+                  </Checkbox>
                 )}
               </div>
               <ReminderPicker
@@ -394,8 +401,7 @@ export function ActivityEditor(props: EditorProps) {
           )}
           <label className="sc-field">
             会议或考试链接（选填）
-            <input
-              className="sc-input"
+            <Input
               type="url"
               maxLength={2048}
               placeholder="https://"
@@ -405,8 +411,7 @@ export function ActivityEditor(props: EditorProps) {
           </label>
           <label className="sc-field">
             备注（选填）
-            <textarea
-              className="sc-input"
+            <Input.TextArea
               rows={2}
               maxLength={10000}
               value={form.note}
@@ -422,14 +427,14 @@ export function ActivityEditor(props: EditorProps) {
           )}
           <div className="sc-wrap">
             {activity && (
-              <button
-                type="button"
-                className="sc-link"
+              <Button
+                htmlType="button"
+                type="link"
                 onClick={() => downloadEvent(activity, app.company)}
               >
                 <CalendarPlus size={15} />
                 导出日历文件
-              </button>
+              </Button>
             )}
             {activity && /^https?:\/\//i.test(activity.url) && (
               <a className="sc-link" href={activity.url} target="_blank" rel="noreferrer">
@@ -439,13 +444,13 @@ export function ActivityEditor(props: EditorProps) {
             )}
           </div>
           <div className="sc-wrap">
-            <button type="button" className="sc-btn" onClick={close} disabled={busy}>
+            <Button htmlType="button" onClick={close} disabled={busy}>
               取消
-            </button>
-            <button className="sc-btn sc-primary" disabled={busy}>
+            </Button>
+            <Button type="primary" htmlType="submit" disabled={busy}>
               <Check size={16} />
               保存日程
-            </button>
+            </Button>
           </div>
         </div>
       </form>

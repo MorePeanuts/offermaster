@@ -32,8 +32,7 @@
 .sc-layout p.sc-small {
   margin-top: 4px;
 }
-.sc-layout button,
-.sc-editor button {
+.sc-layout button {
   border: 0;
   background: none;
   cursor: pointer;
@@ -42,8 +41,7 @@
   font-size: inherit;
   color: inherit;
 }
-.sc-layout button:disabled,
-.sc-editor button:disabled {
+.sc-layout button:disabled {
   opacity: 0.5;
   cursor: default;
 }
@@ -72,9 +70,7 @@
   font-size: 13px;
   color: var(--muted);
 }
-.sc-layout .sc-btn,
-.sc-editor .sc-btn,
-.sc-editor .sc-choice {
+.sc-layout .sc-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -88,19 +84,15 @@
   font-weight: 500;
   white-space: nowrap;
 }
-.sc-layout .sc-btn:hover,
-.sc-editor .sc-btn:hover,
-.sc-editor .sc-choice:hover {
+.sc-layout .sc-btn:hover {
   color: var(--brand);
   border-color: var(--brand);
 }
-.sc-editor .sc-primary,
 .sc-layout .sc-primary {
   background: var(--brand);
   color: white;
   border-color: var(--brand);
 }
-.sc-editor .sc-primary:hover,
 .sc-layout .sc-primary:hover {
   background: #056654;
   color: white;
@@ -153,8 +145,7 @@
 .sc-filters {
   margin-bottom: 14px;
 }
-.sc-filters button,
-.sc-tabs button {
+.sc-filters button {
   padding: 8px 13px;
   font-size: 13px;
   color: var(--muted);
@@ -169,8 +160,7 @@
   color: var(--brand);
   font-weight: 600;
 }
-.sc-filters button:hover,
-.sc-tabs button:hover {
+.sc-filters button:hover {
   color: var(--brand);
 }
 .sc-dashboard {
@@ -388,43 +378,20 @@
   gap: 5px;
   min-width: 0;
 }
-.sc-field label {
-  display: grid;
-  gap: 5px;
-  grid-template-columns: minmax(0, 1fr);
-}
-.sc-input {
+.sc-field .ant-input-number,
+.sc-field .ant-picker {
   width: 100%;
   min-width: 0;
-  border: 1px solid #d7dedf;
-  background: #fff;
-  color: var(--ink);
-  border-radius: 7px;
-  padding: 7px 10px;
-  min-height: 36px;
-  line-height: 1.4;
-  font: inherit;
 }
-.sc-input:focus {
-  outline: 2px solid #c2e6de;
-  border-color: var(--brand);
-}
-textarea.sc-input {
-  resize: vertical;
-}
-.sc-tabs {
+.sc-datetime {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  padding: 4px;
-  background: var(--bg);
-  border-radius: 10px;
+  grid-template-columns: minmax(0, 1fr) 102px;
+  gap: 6px;
 }
-.sc-tabs button {
-  padding: 7px 2px;
+.sc-editor .ant-btn-link {
+  padding: 0;
 }
-.sc-tabs button[aria-pressed='true'] {
-  background: #fff;
-  box-shadow: 0 1px 4px #15312c15;
+.sc-editor .ant-segmented-item-selected {
   color: var(--brand);
   font-weight: 600;
 }
@@ -441,14 +408,10 @@ textarea.sc-input {
   cursor: pointer;
   gap: 6px;
 }
-.sc-tick input {
-  accent-color: var(--brand);
-  width: 16px;
-  height: 16px;
-  margin: 0;
-}
-.sc-zone {
-  width: min(70%, 280px);
+.sc-split .sc-zone {
+  flex: 1;
+  max-width: 280px;
+  min-width: 0;
 }
 .sc-editor .sc-choice {
   font-size: 12px;
@@ -463,11 +426,9 @@ textarea.sc-input {
 .sc-custom {
   gap: 4px;
 }
-.sc-custom input {
+.sc-custom .ant-input-number {
   width: 80px;
-  min-height: 30px;
   height: 30px;
-  font-size: 12px;
 }
 .sc-custom .sc-choice {
   width: 30px;
@@ -565,7 +526,8 @@ textarea.sc-input {
   .sc-editor .sc-footer {
     justify-content: flex-end;
   }
-  .sc-editor .sc-tabs button {
+  .sc-editor .ant-segmented .ant-segmented-item-label {
+    padding-inline: 2px;
     font-size: 12px;
   }
 }

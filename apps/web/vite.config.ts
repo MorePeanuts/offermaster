@@ -11,6 +11,7 @@ export default defineConfig({
           if (!id.includes('/node_modules/')) return
           if (/\/(react|react-dom|scheduler)\//.test(id)) return 'react'
           if (/\/(luxon|zod|papaparse)\//.test(id)) return 'parsing'
+          if (/\/antd\//.test(id)) return 'antd'
           return 'components'
         },
       },

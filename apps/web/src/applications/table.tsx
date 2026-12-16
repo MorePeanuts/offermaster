@@ -1,3 +1,5 @@
+import { Button, Checkbox, Input, Select } from 'antd'
+import { CalendarPicker, confirmPicker, options, pickerValue } from '../controls'
 import { useState } from 'react'
 import { ArrowDown, ArrowUp, ArrowUpDown, Settings2 } from 'lucide-react'
 import { DateTime } from 'luxon'
@@ -80,21 +82,20 @@ export function ApplicationTable({ apps, user, save, show, batch, notify }: Prop
       )
     if (k === 'type' || k === 'stage')
       return (
-        <select
+        <Select
           aria-label={a.company + ' ' + fieldLabels[k]}
+          className="om-cell-select"
+          size="small"
+          variant="borderless"
           value={a[k]}
+          options={options(k === 'type' ? types : stages)}
           disabled={k === 'stage' && a.status === 'closed'}
-          onChange={(event) => {
-            const value = event.target.value
+          onChange={(value) => {
             const draft =
               k === 'stage' ? move(a, value as Stage) : { ...a, type: value as Draft['type'] }
             void update(a, draft, k)
           }}
-        >
-          {(k === 'type' ? types : stages).map((v) => (
-            <option key={v}>{v}</option>
-          ))}
-        </select>
+        />
       )
     return (
       <EditableCell
@@ -118,28 +119,23 @@ export function ApplicationTable({ apps, user, save, show, batch, notify }: Prop
             cancel={() => setIds([])}
           />
         )}
-        <button
-          className="om-link"
-          onClick={() => setCustomize(!customize)}
-          aria-expanded={customize}
-        >
+        <Button type="link" onClick={() => setCustomize(!customize)} aria-expanded={customize}>
           <Settings2 size={15} />
           列显示
-        </button>
+        </Button>
       </div>
       {customize && (
         <div className="om-inline om-columns">
           {keys.map((k) => (
-            <label key={k}>
-              <input
-                type="checkbox"
-                checked={columns.includes(k)}
-                onChange={(e) =>
-                  setColumns(e.target.checked ? [...columns, k] : columns.filter((c) => c !== k))
-                }
-              />
+            <Checkbox
+              key={k}
+              checked={columns.includes(k)}
+              onChange={(e) =>
+                setColumns(e.target.checked ? [...columns, k] : columns.filter((c) => c !== k))
+              }
+            >
               {fieldLabels[k]}
-            </label>
+            </Checkbox>
           ))}
         </div>
       )}
@@ -148,15 +144,11 @@ export function ApplicationTable({ apps, user, save, show, batch, notify }: Prop
           <thead>
             <tr>
               <th>
-                <input
-                  type="checkbox"
+                <Checkbox
                   aria-label="全选当前筛选结果"
                   disabled={!apps.length}
                   checked={apps.length > 0 && selected.length === apps.length}
-                  ref={(input) => {
-                    if (input)
-                      input.indeterminate = selected.length > 0 && selected.length < apps.length
-                  }}
+                  indeterminate={selected.length > 0 && selected.length < apps.length}
                   onChange={(e) => setIds(e.target.checked ? apps.map((a) => a.id) : [])}
                 />
               </th>
@@ -183,8 +175,7 @@ export function ApplicationTable({ apps, user, save, show, batch, notify }: Prop
             {rows.map((a) => (
               <tr key={a.id} data-selected={ids.includes(a.id)}>
                 <td>
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     aria-label={'选择 ' + a.company + ' ' + a.role}
                     checked={ids.includes(a.id)}
                     onChange={(e) =>
@@ -222,9 +213,12 @@ function EditableCell({
   const [edit, setEdit] = useState<{ base: Application; value: string }>()
   const [saving, setSaving] = useState(false)
   const multiline = column === 'notes'
-  const Component = multiline ? 'textarea' : 'input'
+  const Component = multiline ? Input.TextArea : Input
   return (
     <Component
+      className="om-cell-input"
+      size="small"
+      variant="borderless"
       aria-label={app.company + ' ' + fieldLabels[column]}
       title={app[column]}
       value={edit?.value ?? app[column]}
@@ -269,7 +263,7 @@ function BatchEdit({
   const blocked = operation === 'stage' && apps.some((a) => a.status === 'closed')
   return (
     <form
-      className="om-inline"
+      className="om-inline om-batch"
       onSubmit={(e) => {
         e.preventDefault()
         if (blocked || !value.trim()) return
@@ -279,42 +273,41 @@ function BatchEdit({
       }}
     >
       <small>已选 {apps.length} 项</small>
-      <select
+      <Select
         aria-label="选择批量操作"
         value={operation}
-        onChange={(e) => {
-          setOperation(e.target.value)
+        options={[
+          { value: 'follow', label: '添加跟进' },
+          { value: 'stage', label: '切换阶段' },
+          { value: 'plan', label: '更改计划' },
+        ]}
+        onChange={(v) => {
+          setOperation(v)
           setValue('')
         }}
-      >
-        <option value="follow">添加跟进</option>
-        <option value="stage">切换阶段</option>
-        <option value="plan">更改计划</option>
-      </select>
+      />
       {operation === 'stage' ? (
-        <select
-          required
+        <Select
           aria-label="目标阶段"
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-        >
-          <option value="">选择阶段</option>
-          {stages.map((s) => (
-            <option key={s}>{s}</option>
-          ))}
-        </select>
+          placeholder="选择阶段"
+          value={value || undefined}
+          options={options(stages)}
+          onChange={setValue}
+        />
       ) : operation === 'follow' ? (
-        <input
-          required
-          type="date"
+        <CalendarPicker
+          onKeyDown={confirmPicker}
           aria-label="跟进日期"
-          min={DateTime.now().setZone(timezone).toISODate()!}
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
+          placeholder="跟进日期"
+          format="yyyy-MM-dd"
+          disabledDate={(date) => date.toISODate()! < DateTime.now().setZone(timezone).toISODate()!}
+          value={pickerValue(value)}
+          onChange={(date) => setValue(date?.toISODate() ?? '')}
         />
       ) : (
-        <input
+        <Input
           required
+          aria-label="计划名称"
           placeholder="计划名称"
           maxLength={500}
           value={value}
@@ -323,15 +316,16 @@ function BatchEdit({
       )}
       {blocked && <small>请取消选择已结束的申请</small>}
       {apps.length > 500 && <small>每次最多修改 500 项</small>}
-      <button
-        className="om-button primary"
+      <Button
+        htmlType="submit"
+        type="primary"
         disabled={pending || blocked || apps.length > 500 || !value.trim()}
       >
         应用
-      </button>
-      <button type="button" className="om-link" onClick={cancel}>
+      </Button>
+      <Button htmlType="button" type="link" onClick={cancel}>
         取消
-      </button>
+      </Button>
     </form>
   )
 }

@@ -1,4 +1,5 @@
-import { useId } from 'react'
+import { Button, Input } from 'antd'
+import { Suggestions } from '../controls'
 import { Plus, X } from 'lucide-react'
 
 const examples: Record<string, string[]> = {
@@ -34,33 +35,25 @@ export function ExtraFields({
   fields: FieldPair[]
   change: (fields: FieldPair[]) => void
 }) {
-  const list = useId()
   return (
     <section className="om-fields">
       <div className="om-inline">
         <strong>补充信息</strong>
-        <button type="button" className="om-link" onClick={() => change([...fields, ['', '']])}>
+        <Button htmlType="button" type="link" onClick={() => change([...fields, ['', '']])}>
           <Plus size={14} />
           添加字段
-        </button>
+        </Button>
       </div>
-      <datalist id={list}>
-        {(examples[type] || []).map((key) => (
-          <option key={key} value={key} />
-        ))}
-      </datalist>
       {fields.map(([name, value], i) => (
         <div key={i} className="om-field-pair">
-          <input
-            aria-label={'字段名 ' + (i + 1)}
-            list={list}
+          <Suggestions
+            label={'字段名 ' + (i + 1)}
+            choices={examples[type] || []}
             value={name}
             placeholder={examples[type]?.[0] || '字段名'}
-            onChange={(e) =>
-              change(fields.map((pair, j) => (j === i ? [e.target.value, value] : pair)))
-            }
+            onChange={(next) => change(fields.map((pair, j) => (i === j ? [next, value] : pair)))}
           />
-          <textarea
+          <Input.TextArea
             rows={1}
             aria-label={'字段内容 ' + (i + 1)}
             value={value}
@@ -69,14 +62,15 @@ export function ExtraFields({
               change(fields.map((pair, j) => (j === i ? [name, e.target.value] : pair)))
             }
           />
-          <button
-            type="button"
+          <Button
+            htmlType="button"
             aria-label={'移除字段 ' + (i + 1)}
-            className="om-icon"
+            type="text"
+            size="small"
             onClick={() => change(fields.filter((_, j) => i !== j))}
           >
             <X size={15} />
-          </button>
+          </Button>
         </div>
       ))}
     </section>

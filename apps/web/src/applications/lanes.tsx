@@ -1,3 +1,4 @@
+import { Button, Dropdown } from 'antd'
 import { useState, type ReactNode } from 'react'
 import {
   DndContext,
@@ -142,20 +143,22 @@ function Lane({ stage, origin, count, add, children }: LaneProps) {
         <i />
         <h2>{stage}</h2>
         <span>{count}</span>
-        <button
+        <Button
+          type="text"
+          size="small"
           className="om-icon"
           aria-label={'在' + stage + '阶段新增申请'}
           onClick={() => add(stage)}
         >
           <Plus size={17} />
-        </button>
+        </Button>
       </div>
       {children}
       {!count && (
-        <button className="om-empty-lane" onClick={() => add(stage)}>
+        <Button type="dashed" className="om-empty-lane" onClick={() => add(stage)}>
           <Plus size={14} />
           添加申请
-        </button>
+        </Button>
       )}
     </section>
   )
@@ -212,19 +215,27 @@ function Ticket({ app: a, user, moving, changeStage, editActivity, show }: Ticke
           <NextAction app={a} zone={user.timezone} />
         </button>
         {!closed && (
-          <label title="切换阶段" className="om-move">
-            <ArrowRightLeft size={14} />
-            <select
+          <Dropdown
+            trigger={['click']}
+            placement="bottomRight"
+            disabled={moving}
+            menu={{
+              selectable: true,
+              selectedKeys: [a.stage],
+              items: stages.map((stage) => ({ key: stage, label: stage })),
+              onClick: ({ key }) => void changeStage(a, key as Stage),
+            }}
+          >
+            <Button
+              className="om-move"
+              type="text"
+              size="small"
               aria-label={a.company + ' 切换阶段'}
-              value={a.stage}
+              title={'切换阶段 · ' + a.stage}
+              icon={<ArrowRightLeft size={15} />}
               disabled={moving}
-              onChange={(e) => void changeStage(a, e.target.value as Stage)}
-            >
-              {stages.map((s) => (
-                <option key={s}>{s}</option>
-              ))}
-            </select>
-          </label>
+            />
+          </Dropdown>
         )}
       </div>
     </article>

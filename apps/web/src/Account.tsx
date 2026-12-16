@@ -1,3 +1,5 @@
+import { Button, Input, Switch } from 'antd'
+import { ZoneSelect } from './controls'
 import { useState } from 'react'
 import { ArrowRight, BellRing, Check, Clock3, LogOut, MailCheck, ShieldCheck } from 'lucide-react'
 import type { Workspace } from '@offermaster/contracts'
@@ -70,9 +72,9 @@ export function Account() {
           <h2>{create ? '创建个人账号' : '登录工作台'}</h2>
           <p>
             {create ? '已有账号？' : '第一次使用？'}{' '}
-            <button
-              type="button"
-              className="link-btn"
+            <Button
+              htmlType="button"
+              type="link"
               disabled={busy}
               onClick={() => {
                 setCreate(!create)
@@ -80,11 +82,11 @@ export function Account() {
               }}
             >
               {create ? '返回登录' : '注册账号'}
-            </button>
+            </Button>
           </p>
           <label>
             邮箱地址
-            <input
+            <Input
               type="email"
               name="email"
               autoComplete="email"
@@ -93,10 +95,10 @@ export function Account() {
               required
             />
           </label>
-          <label>
+          <label htmlFor="account-password">
             密码
-            <input
-              type="password"
+            <Input.Password
+              id="account-password"
               name="password"
               minLength={8}
               maxLength={128}
@@ -110,9 +112,9 @@ export function Account() {
               {error}
             </div>
           )}
-          <button className="shell-btn primary" disabled={busy}>
+          <Button type="primary" htmlType="submit" size="large" disabled={busy}>
             {busy ? '请稍候…' : create ? '注册并进入' : '登录'} <ArrowRight size={17} />
-          </button>
+          </Button>
           <span className="smallprint">
             <ShieldCheck size={15} /> 求职数据仅在你的账号下可见
           </span>
@@ -148,22 +150,13 @@ export function Settings({ user, mailMode, notify }: SettingsProps) {
     logout.reset()
     settings.mutate(action, { onSuccess: () => notify(status) })
   }
-  const zones = new Set([
-    user.timezone,
-    'Asia/Shanghai',
-    'Asia/Hong_Kong',
-    'Asia/Tokyo',
-    'UTC',
-    ...Intl.supportedValuesOf('timeZone'),
-  ])
   return (
     <section className="settings">
       <h1>账号与提醒</h1>
       <div className="stack">
         <div className="shell-row">
           <b>{user.email}</b>
-          <button
-            className="shell-btn"
+          <Button
             disabled={busy}
             onClick={() => {
               settings.reset()
@@ -172,15 +165,11 @@ export function Settings({ user, mailMode, notify }: SettingsProps) {
           >
             <LogOut size={15} />
             退出登录
-          </button>
+          </Button>
         </div>
         <label>
           工作台时区
-          <select value={zone} onChange={(e) => setZone(e.target.value)}>
-            {[...zones].map((z) => (
-              <option key={z}>{z}</option>
-            ))}
-          </select>
+          <ZoneSelect label="工作台时区" value={zone} onChange={setZone} />
         </label>
         <small>日历按此时区显示。仅填写日期的事项，按日程原时区上午 9 点计算提醒。</small>
         <hr />
@@ -196,26 +185,26 @@ export function Settings({ user, mailMode, notify }: SettingsProps) {
         {user.verified ? (
           <>
             <div className="shell-row">
-              <label className="tick">
-                <input
-                  type="checkbox"
+              <div className="tick">
+                <Switch
+                  id="mail-enabled"
+                  aria-label="接收邮件提醒"
                   checked={enabled}
-                  onChange={(e) => setEnabled(e.target.checked)}
+                  onChange={setEnabled}
                 />
-                接收邮件提醒
-              </label>
-              <button
-                className="shell-btn"
+                <label htmlFor="mail-enabled">接收邮件提醒</label>
+              </div>
+              <Button
                 disabled={busy || mailMode === 'off'}
                 onClick={() => perform('test', '测试邮件已提交')}
               >
                 发送测试邮件
-              </button>
+              </Button>
             </div>
           </>
         ) : (
           <div className="shell-row">
-            <input
+            <Input
               className="code"
               placeholder="6 位验证码"
               aria-label="邮箱验证码"
@@ -224,20 +213,18 @@ export function Settings({ user, mailMode, notify }: SettingsProps) {
               maxLength={6}
               onChange={(e) => setCode(e.target.value)}
             />
-            <button
-              className="shell-btn"
+            <Button
               disabled={busy || mailMode === 'off'}
               onClick={() => perform('send', '验证码已发送，10 分钟内有效')}
             >
               获取验证码
-            </button>
-            <button
-              className="shell-btn"
+            </Button>
+            <Button
               disabled={busy || !/^\d{6}$/.test(code)}
               onClick={() => perform('verify', '邮箱已验证，请选择是否开启提醒')}
             >
               验证邮箱
-            </button>
+            </Button>
           </div>
         )}
         {error && (
@@ -246,13 +233,9 @@ export function Settings({ user, mailMode, notify }: SettingsProps) {
           </div>
         )}
         <div>
-          <button
-            className="shell-btn primary"
-            disabled={busy}
-            onClick={() => perform('save', '已保存设置')}
-          >
+          <Button type="primary" disabled={busy} onClick={() => perform('save', '已保存设置')}>
             保存设置
-          </button>
+          </Button>
         </div>
       </div>
     </section>

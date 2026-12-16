@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
-import { Modal } from 'antd'
-import { Download, Upload } from 'lucide-react'
+import { Button, Checkbox, Input, Modal, Select, Upload } from 'antd'
+import { options, ZoneSelect } from './controls'
+import { Download, Upload as UploadIcon } from 'lucide-react'
 import { stages, type Application, type Draft, type Stage } from '@offermaster/contracts'
 import { convert, fingerprint, labels, parseSheet, parseStage, writeCsv, type Column } from './csv'
 import { messageOf } from './client'
@@ -105,38 +106,34 @@ export function Transfer({ apps, timezone, apply, undo, close, notify }: Props) 
         {!sheet ? (
           <>
             <div className="shell-row">
-              <label className="shell-btn file-btn">
-                <Upload size={16} />
-                选择 UTF-8 CSV 文件
-                <input
-                  type="file"
-                  accept=".csv,.tsv,.txt"
-                  disabled={busy}
-                  onChange={(e) => {
-                    const file = e.target.files?.[0]
-                    e.target.value = ''
-                    if (file)
-                      void run(async () => {
-                        if (file.size > 5 * 1024 * 1024) throw new Error('文件不能超过 5 MB')
-                        const raw = await file.text()
-                        if (raw.includes('�')) throw new Error('请将文件另存为 UTF-8 CSV 后重试')
-                        setText(raw)
-                        setSheet(parseSheet(raw))
-                      })
-                  }}
-                />
-              </label>
-              <button
-                className="link-btn"
-                onClick={() => download('\uFEFF' + sample, 'OfferMaster-模板')}
+              <Upload
+                accept=".csv,.tsv,.txt"
+                disabled={busy}
+                maxCount={1}
+                showUploadList={false}
+                beforeUpload={(file) => {
+                  void run(async () => {
+                    if (file.size > 5 * 1024 * 1024) throw new Error('文件不能超过 5 MB')
+                    const raw = await file.text()
+                    if (raw.includes('�')) throw new Error('请将文件另存为 UTF-8 CSV 后重试')
+                    setText(raw)
+                    setSheet(parseSheet(raw))
+                  })
+                  return Upload.LIST_IGNORE
+                }}
               >
+                <Button disabled={busy} icon={<UploadIcon size={16} />}>
+                  选择 UTF-8 CSV 文件
+                </Button>
+              </Upload>
+              <Button type="link" onClick={() => download('\uFEFF' + sample, 'OfferMaster-模板')}>
                 <Download size={15} />
                 下载模板
-              </button>
+              </Button>
             </div>
             <label>
               或从 Excel 复制包含表头的单元格
-              <textarea
+              <Input.TextArea
                 rows={5}
                 placeholder={sample}
                 value={text}
@@ -147,13 +144,13 @@ export function Transfer({ apps, timezone, apply, undo, close, notify }: Props) 
               首行是表头，每次最多 500 条。日期格式为 YYYY-MM-DD，时间格式为 YYYY-MM-DD HH:mm。
             </small>
             <div>
-              <button
-                className="shell-btn primary"
+              <Button
+                type="primary"
                 disabled={busy || !text.trim()}
                 onClick={() => run(async () => setSheet(parseSheet(text)))}
               >
                 预览导入
-              </button>
+              </Button>
             </div>
             {groups.size > 0 && (
               <details>
@@ -166,12 +163,9 @@ export function Transfer({ apps, timezone, apply, undo, close, notify }: Props) 
                       条
                     </span>
                     {confirmId !== id ? (
-                      <button className="shell-btn" onClick={() => setConfirmId(id)}>
-                        撤销该批次
-                      </button>
+                      <Button onClick={() => setConfirmId(id)}>撤销该批次</Button>
                     ) : (
-                      <button
-                        className="shell-btn"
+                      <Button
                         disabled={busy}
                         onClick={() =>
                           run(async () => {
@@ -182,7 +176,7 @@ export function Transfer({ apps, timezone, apply, undo, close, notify }: Props) 
                         }
                       >
                         确认撤销
-                      </button>
+                      </Button>
                     )}
                   </div>
                 ))}
@@ -193,56 +187,46 @@ export function Transfer({ apps, timezone, apply, undo, close, notify }: Props) 
           <>
             <div className="shell-row">
               <b>核对字段映射</b>
-              <button className="link-btn" disabled={busy} onClick={reset}>
+              <Button type="link" disabled={busy} onClick={reset}>
                 返回修改原文
-              </button>
+              </Button>
             </div>
             <div className="map-grid">
               {sheet.names.map((name, i) => (
                 <label key={i}>
                   {name}
-                  <select
+                  <Select<Column>
+                    aria-label={name}
                     disabled={busy}
                     value={sheet.mapping[i]}
-                    onChange={(e) => {
+                    showSearch={{ optionFilterProp: 'label' }}
+                    options={Object.entries(labels).map(([value, label]) => ({
+                      value: value as Column,
+                      label,
+                    }))}
+                    onChange={(value) =>
                       setSheet({
                         ...sheet,
-                        mapping: sheet.mapping.map((key, n) =>
-                          n === i ? (e.target.value as Column) : key,
-                        ),
+                        mapping: sheet.mapping.map((key, n) => (n === i ? value : key)),
                       })
-                    }}
-                  >
-                    {Object.entries(labels).map(([key, title]) => (
-                      <option value={key} key={key}>
-                        {title}
-                      </option>
-                    ))}
-                  </select>
+                    }
+                  />
                 </label>
               ))}
               <label>
                 日期时区
-                <select value={zone} onChange={(e) => setZone(e.target.value)}>
-                  {[...new Set([timezone, 'UTC', ...Intl.supportedValuesOf('timeZone')])].map(
-                    (z) => (
-                      <option key={z}>{z}</option>
-                    ),
-                  )}
-                </select>
+                <ZoneSelect label="日期时区" value={zone} onChange={setZone} />
               </label>
               {review?.unknown?.map((raw) => (
                 <label key={raw}>
                   阶段「{raw}」
-                  <select
-                    value={Object.hasOwn(map, raw) ? map[raw] : ''}
-                    onChange={(e) => setMap({ ...map, [raw]: e.target.value as Stage })}
-                  >
-                    <option value="">选择对应阶段</option>
-                    {stages.map((s) => (
-                      <option key={s}>{s}</option>
-                    ))}
-                  </select>
+                  <Select<Stage>
+                    aria-label={'阶段「' + raw + '」'}
+                    placeholder="选择对应阶段"
+                    options={options(stages)}
+                    value={Object.hasOwn(map, raw) ? map[raw] : undefined}
+                    onChange={(value) => setMap({ ...map, [raw]: value })}
+                  />
                 </label>
               ))}
             </div>
@@ -252,10 +236,9 @@ export function Transfer({ apps, timezone, apply, undo, close, notify }: Props) 
               </div>
             )}
             {!!repeats && (
-              <label className="tick">
-                <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />
+              <Checkbox checked={keep} onChange={(e) => setKeep(e.target.checked)}>
                 同时导入 {repeats} 条疑似重复申请
-              </label>
+              </Checkbox>
             )}
             <div className="preview-list">
               {review?.preview?.map((r, i) => (
@@ -282,8 +265,8 @@ export function Transfer({ apps, timezone, apply, undo, close, notify }: Props) 
                 共 {sheet.rows.length} 行，跳过 {sheet.rows.length - valid.length}{' '}
                 行。确认后按日程配置生成提醒。
               </small>
-              <button
-                className="shell-btn primary"
+              <Button
+                type="primary"
                 disabled={busy || !valid.length}
                 onClick={() =>
                   run(async () => {
@@ -294,7 +277,7 @@ export function Transfer({ apps, timezone, apply, undo, close, notify }: Props) 
                 }
               >
                 确认导入 {valid.length} 条
-              </button>
+              </Button>
             </div>
           </>
         )}

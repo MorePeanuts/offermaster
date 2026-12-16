@@ -11,6 +11,7 @@
     "@dnd-kit/utilities": "^3.2.2",
     "@offermaster/contracts": "workspace:*",
     "@offermaster/domain": "workspace:*",
+    "@rc-component/picker": "1.17.0",
     "@tanstack/react-query": "^5.90.0",
     "antd": "^6.0.0",
     "lucide-react": "^0.562.0",

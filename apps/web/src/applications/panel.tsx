@@ -1,3 +1,5 @@
+import { Button, Checkbox, Select } from 'antd'
+import { options } from '../controls'
 import { useHistory } from '../queries'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -119,11 +121,11 @@ export function ApplicationPanel(props: Props) {
         className="om-panel"
         ref={panel}
         onKeyDown={(e) => {
-          if (e.key === 'Escape') {
+          if (e.key === 'Escape' && !e.defaultPrevented && !e.nativeEvent.isComposing) {
             e.stopPropagation()
             back()
           }
-          if (e.key !== 'Tab') return
+          if (e.key !== 'Tab' || e.defaultPrevented) return
           const controls = Array.from(
             e.currentTarget.querySelectorAll<HTMLElement>(
               'button:not(:disabled), input, select, textarea, summary, a[href]',
@@ -140,14 +142,27 @@ export function ApplicationPanel(props: Props) {
       >
         <header className="om-panel-head">
           {app && mode.kind !== 'view' && (
-            <button className="om-icon" aria-label="返回详情" onClick={back}>
+            <Button
+              type="text"
+              size="small"
+              className="om-icon"
+              aria-label="返回详情"
+              onClick={back}
+            >
               <ArrowLeft size={18} />
-            </button>
+            </Button>
           )}
           <h2>{title}</h2>
-          <button aria-label="关闭" className="om-icon" disabled={busy} onClick={onDismiss}>
+          <Button
+            aria-label="关闭"
+            type="text"
+            size="small"
+            className="om-icon"
+            disabled={busy}
+            onClick={onDismiss}
+          >
             <X size={19} />
-          </button>
+          </Button>
         </header>
         {error && (
           <div role="alert" className="om-error">
@@ -190,16 +205,16 @@ export function ApplicationPanel(props: Props) {
             </p>
             <Summary snapshot={mode.entry.snapshot} zone={user.timezone} />
             <div className="om-submit">
-              <button className="om-button" disabled={busy} onClick={back}>
+              <Button disabled={busy} onClick={back}>
                 取消
-              </button>
-              <button
-                className="om-button primary"
+              </Button>
+              <Button
+                type="primary"
                 disabled={busy}
                 onClick={() => void apply(mode.entry.snapshot, '恢复至版本 ' + mode.entry.version)}
               >
                 确认恢复
-              </button>
+              </Button>
             </div>
           </div>
         )}
@@ -212,16 +227,12 @@ export function ApplicationPanel(props: Props) {
               这会一并移除全部日程、提醒与历史，删除后无法找回。如需保留历史，请改用「结束申请」。
             </p>
             <div className="om-submit">
-              <button className="om-button" disabled={busy} onClick={back}>
+              <Button disabled={busy} onClick={back}>
                 取消
-              </button>
-              <button
-                className="om-button danger"
-                disabled={busy}
-                onClick={() => void deleteApp(mode.base)}
-              >
+              </Button>
+              <Button danger disabled={busy} onClick={() => void deleteApp(mode.base)}>
                 确认永久删除
-              </button>
+              </Button>
             </div>
           </div>
         )}
@@ -259,14 +270,10 @@ function Details({
             <h3>{app.company}</h3>
             {app.role || app.type}
           </div>
-          <button
-            className="om-button"
-            disabled={busy}
-            onClick={() => go({ kind: 'edit', base: app })}
-          >
+          <Button disabled={busy} onClick={() => go({ kind: 'edit', base: app })}>
             <PencilLine size={15} />
             编辑
-          </button>
+          </Button>
         </div>
         <div className="om-badges">
           <span className="om-step">{app.stage}</span>
@@ -278,8 +285,8 @@ function Details({
         </div>
         {app.waiting && <p>下一步　{app.waiting}</p>}
         <div className="om-inline">
-          <button
-            className="om-link"
+          <Button
+            type="link"
             disabled={busy}
             onClick={() =>
               apply(
@@ -289,15 +296,11 @@ function Details({
             }
           >
             {active ? '暂停申请' : '恢复申请'}
-          </button>
+          </Button>
           {!closed && (
-            <button
-              className="om-link"
-              disabled={busy}
-              onClick={() => go({ kind: 'finish', base: app })}
-            >
+            <Button type="link" disabled={busy} onClick={() => go({ kind: 'finish', base: app })}>
               结束申请
-            </button>
+            </Button>
           )}
           {url && (
             <a
@@ -316,15 +319,16 @@ function Details({
       <section className="om-section">
         <div className="om-inline">
           <strong className="om-info">日程与任务</strong>
-          <button className="om-link" disabled={busy} onClick={() => editActivity(app)}>
+          <Button type="link" disabled={busy} onClick={() => editActivity(app)}>
             <CalendarPlus size={16} />
             添加日程
-          </button>
+          </Button>
         </div>
         {!ordered.length && <p>暂无日程，可添加面试、笔试或跟进提醒。</p>}
         {ordered.map((a) => (
-          <button
+          <Button
             key={a.id}
+            type="text"
             className="om-agenda"
             disabled={busy}
             onClick={() => editActivity(app, a)}
@@ -335,7 +339,7 @@ function Details({
             </span>
             <small>{statusLabels[a.status]}</small>
             <ChevronRight size={15} />
-          </button>
+          </Button>
         ))}
       </section>
       <section className="om-section">
@@ -347,13 +351,13 @@ function Details({
           <History size={16} />
           <strong className="om-info">进度记录</strong>
           {timeline?.[1] && timeline[0].version === app.version && (
-            <button
-              className="om-link"
+            <Button
+              type="link"
               disabled={busy}
               onClick={() => go({ kind: 'restore', base: app, entry: timeline[1] })}
             >
               撤销上次修改
-            </button>
+            </Button>
           )}
         </div>
         {!timeline && <p>{error?.message || '正在获取历史…'}</p>}
@@ -368,25 +372,27 @@ function Details({
             </summary>
             <Summary snapshot={entry.snapshot} zone={user.timezone} />
             {entry.version < app.version && (
-              <button
-                className="om-link"
+              <Button
+                type="link"
                 disabled={busy}
                 onClick={() => go({ kind: 'restore', base: app, entry })}
               >
                 恢复此版本
-              </button>
+              </Button>
             )}
           </details>
         ))}
       </section>
-      <button
-        className="om-link danger om-delete"
+      <Button
+        type="link"
+        danger
+        className="om-delete"
         disabled={busy}
         onClick={() => go({ kind: 'delete', base: app })}
       >
         <Trash2 size={15} />
         永久删除
-      </button>
+      </Button>
     </>
   )
 }
@@ -460,42 +466,43 @@ function Finish({
       </h3>
       <label>
         申请结果
-        <select required value={result} onChange={(e) => setResult(e.target.value)}>
-          <option value="">选择结果</option>
-          {results.map((r) => (
-            <option key={r}>{r}</option>
-          ))}
-        </select>
+        <Select
+          aria-label="申请结果"
+          value={result || undefined}
+          placeholder="选择结果"
+          options={options(results)}
+          onChange={setResult}
+        />
       </label>
       {pending.length > 0 && (
         <div>
           <strong>勾选要取消的日程</strong>
           <p>未勾选的日程及提醒将继续保留。</p>
           {pending.map((a) => (
-            <label key={a.id} className="om-cancel">
-              <input
-                type="checkbox"
-                checked={cancelled.has(a.id)}
-                onChange={(e) => {
-                  const ids = new Set(cancelled)
-                  if (e.target.checked) ids.add(a.id)
-                  else ids.delete(a.id)
-                  setCancelled(ids)
-                }}
-              />
+            <Checkbox
+              key={a.id}
+              className="om-cancel"
+              checked={cancelled.has(a.id)}
+              onChange={(e) => {
+                const ids = new Set(cancelled)
+                if (e.target.checked) ids.add(a.id)
+                else ids.delete(a.id)
+                setCancelled(ids)
+              }}
+            >
               {activityText(a, zone)} · {a.title}
-            </label>
+            </Checkbox>
           ))}
         </div>
       )}
       <div className="om-submit">
-        <button type="button" className="om-button" onClick={cancel} disabled={busy}>
+        <Button htmlType="button" onClick={cancel} disabled={busy}>
           取消
-        </button>
-        <button className="om-button primary" disabled={busy}>
+        </Button>
+        <Button htmlType="submit" type="primary" disabled={busy || !result}>
           <Check size={15} />
           确认结束
-        </button>
+        </Button>
       </div>
     </form>
   )

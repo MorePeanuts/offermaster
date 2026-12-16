@@ -1,3 +1,4 @@
+import { Button } from 'antd'
 import { useEffect, useState } from 'react'
 import { Bookmark, X } from 'lucide-react'
 import { z } from 'zod'
@@ -65,26 +66,26 @@ export function SavedFilters({ email, filter, apply, notify }: Props) {
 
   return (
     <>
-      <button
-        disabled={!key || saved}
-        className="om-button"
-        onClick={() => store([...items, current])}
-      >
+      <Button disabled={!key || saved} onClick={() => store([...items, current])}>
         <Bookmark size={14} />
         {saved ? '已保存' : '保存筛选'}
-      </button>
+      </Button>
       <small>仅在此浏览器保存类型、状态、阶段和时间。</small>
       {items.length > 0 && (
         <div className="om-saved om-inline">
           {items.map((p) => (
             <div key={label(p)}>
-              <button onClick={() => apply({ ...initialFilter, ...p })}>{label(p)}</button>
-              <button
+              <Button size="small" type="text" onClick={() => apply({ ...initialFilter, ...p })}>
+                {label(p)}
+              </Button>
+              <Button
+                size="small"
+                type="text"
                 aria-label={'移除筛选 ' + label(p)}
                 onClick={() => store(items.filter((v) => v !== p))}
               >
                 <X size={13} />
-              </button>
+              </Button>
             </div>
           ))}
         </div>

@@ -18,15 +18,11 @@
 * {
   box-sizing: border-box;
 }
-button,
-input,
-select,
-textarea {
+button {
   font: inherit;
   color: inherit;
 }
 button,
-select,
 summary {
   cursor: pointer;
 }
@@ -48,15 +44,12 @@ button svg {
 }
 .brand-name,
 .shell-row,
-.shell-btn,
-.link-btn,
 .smallprint,
 .topbar nav button,
 .topbar,
 .search-trigger,
 .header-icon,
-.stack label.tick,
-.stack label.file-btn {
+.stack .tick {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -68,44 +61,11 @@ button svg {
   gap: 10px;
   color: #153d37;
 }
-.shell-btn,
-.link-btn {
-  justify-content: center;
-  padding: 0;
-}
-.shell-btn {
-  background: white;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  padding: 8px 14px;
-  min-height: 37px;
-  font-weight: 550;
-  line-height: 1.4;
-  cursor: pointer;
-}
-.shell-btn:hover:not(:disabled),
 .shell-results button:hover,
 .topbar nav button:hover,
 .header-icon:hover,
 .search-trigger:hover {
   background: #f0f6f5;
-}
-.shell-btn.primary {
-  color: white;
-  background: var(--brand);
-  border-color: transparent;
-  box-shadow: 0 1px 2px #072a2520;
-}
-.shell-btn.primary:hover:not(:disabled) {
-  background: #006953;
-}
-.link-btn {
-  display: inline-flex;
-  color: var(--brand);
-  font-weight: 600;
-}
-.link-btn:hover {
-  text-decoration: underline;
 }
 .shell-row {
   justify-content: space-between;
@@ -289,35 +249,16 @@ button svg {
   gap: 17px;
   min-width: 0;
 }
-.stack label {
+.stack label:not(.ant-checkbox-wrapper) {
   display: grid;
   gap: 7px;
   font-weight: 550;
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.stack input:not([type='checkbox']),
-.stack select,
-.stack textarea {
-  font-weight: 400;
-  min-width: 0;
+.stack .ant-select {
   width: 100%;
-  padding: 10px 12px;
-  border: 1px solid #d4dede;
-  border-radius: 8px;
-  background: white;
-  resize: vertical;
-}
-.stack input:focus,
-.stack select:focus,
-.stack textarea:focus {
-  outline: 3px solid #daf1e9;
-  border-color: var(--brand);
-}
-.stack input[type='checkbox'] {
-  accent-color: var(--brand);
-  width: 16px;
-  height: 16px;
+  min-width: 0;
 }
 .stack input.code {
   max-width: 180px;
@@ -350,19 +291,6 @@ button svg {
   justify-items: center;
   gap: 18px;
   margin: 28vh auto;
-}
-.file-btn {
-  position: relative;
-  overflow: hidden;
-}
-.stack .file-btn input {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-.file-btn:focus-within {
-  outline: 2px solid var(--brand);
 }
 .transfer {
   padding-top: 12px;
@@ -476,6 +404,10 @@ button svg {
   width: min(360px, 100%);
   gap: 20px;
 }
+.access .ant-btn-link {
+  padding: 0;
+  height: auto;
+}
 .access h2 {
   font-size: 28px;
   line-height: 1.35;
@@ -485,7 +417,7 @@ button svg {
   margin: -10px 0 12px;
   color: var(--muted);
 }
-.access .shell-btn {
+.access .ant-btn-primary {
   min-height: 45px;
   margin-top: 4px;
 }
@@ -573,7 +505,7 @@ button svg {
     width: 26px;
     height: 26px;
   }
-  .topbar .shell-btn {
+  .topbar .create-app {
     padding: 7px 9px;
     font-size: 13px;
     gap: 3px;

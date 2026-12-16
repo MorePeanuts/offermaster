@@ -1,4 +1,6 @@
-import { useId, useState } from 'react'
+import { Button, Input, Select } from 'antd'
+import { options, Suggestions } from '../controls'
+import { useState } from 'react'
 import {
   emptyDraft,
   stages,
@@ -21,7 +23,6 @@ interface Props {
 }
 
 export function Editor({ apps, initial, creating, busy, submit, cancel }: Props) {
-  const id = useId()
   const [d, setDraft] = useState<Draft>(() => ({ ...emptyDraft(), ...initial }))
   const [fields, setFields] = useState<FieldPair[]>(() => Object.entries(d.extra))
   const [tags, setTags] = useState(d.tags.join('，'))
@@ -74,7 +75,7 @@ export function Editor({ apps, initial, creating, busy, submit, cancel }: Props)
       <div className="om-form-grid">
         <label>
           {project ? '机构 / 申请名称' : '公司 / 申请名称'} *
-          <input
+          <Input
             autoFocus
             required
             maxLength={200}
@@ -85,7 +86,7 @@ export function Editor({ apps, initial, creating, busy, submit, cancel }: Props)
         </label>
         <label>
           {project ? '项目' : '岗位'}
-          <input
+          <Input
             maxLength={500}
             placeholder={project ? '例如 访问研究项目' : '例如 后端工程师'}
             value={d.role}
@@ -94,81 +95,68 @@ export function Editor({ apps, initial, creating, busy, submit, cancel }: Props)
         </label>
         <label>
           类型
-          <select value={d.type} onChange={(e) => set('type', e.target.value as JobType)}>
-            {types.map((t) => (
-              <option key={t}>{t}</option>
-            ))}
-          </select>
+          <Select<JobType>
+            aria-label="类型"
+            value={d.type}
+            onChange={(type) => set('type', type)}
+            options={options(types)}
+          />
         </label>
         <label>
           求职计划
-          <input
-            list={id + 'plans'}
-            maxLength={500}
-            placeholder="选择或输入新计划"
+          <Suggestions
+            label="求职计划"
             value={d.plan}
-            onChange={(e) => set('plan', e.target.value)}
+            placeholder="选择或输入新计划"
+            choices={plans}
+            onChange={(v) => set('plan', v)}
           />
-          <datalist id={id + 'plans'}>
-            {plans.map((p) => (
-              <option value={p} key={p} />
-            ))}
-          </datalist>
         </label>
         <label>
           当前阶段
-          <select
+          <Select<Stage>
+            aria-label="当前阶段"
             value={d.stage}
-            onChange={(e) => setDraft({ ...d, stage: e.target.value as Stage, step: '' })}
-          >
-            {stages.map((s) => (
-              <option key={s}>{s}</option>
-            ))}
-          </select>
+            onChange={(stage) => setDraft({ ...d, stage, step: '' })}
+            options={options(stages)}
+          />
         </label>
         <label>
           具体环节
-          <input
-            list={id + 'steps'}
-            maxLength={500}
-            placeholder="选择或自定义环节"
+          <Suggestions
+            label="具体环节"
             value={d.step}
-            onChange={(e) => set('step', e.target.value)}
+            placeholder="选择或自定义环节"
+            choices={steps}
+            onChange={(v) => set('step', v)}
           />
-          <datalist id={id + 'steps'}>
-            {steps.map((s) => (
-              <option value={s} key={s} />
-            ))}
-          </datalist>
         </label>
         {steps.length > 0 && (
           <div className="om-wide om-chips">
             {steps.map((s) => (
-              <button
+              <Button
                 key={s}
-                type="button"
+                htmlType="button"
+                size="small"
+                color={d.step === s ? 'primary' : 'default'}
+                variant="filled"
                 aria-pressed={d.step === s}
                 onClick={() => set('step', d.step === s ? '' : s)}
               >
                 {s}
-              </button>
+              </Button>
             ))}
           </div>
         )}
         <label className="om-wide">
           下一步
-          <input
-            maxLength={500}
-            list={id + 'waiting'}
-            placeholder="例如 等待反馈"
+          <Suggestions
+            label="下一步"
             value={d.waiting}
-            onChange={(e) => set('waiting', e.target.value)}
+            placeholder="例如 等待反馈"
+            choices={waitingChoices}
+            onChange={(v) => set('waiting', v)}
           />
-          <datalist id={id + 'waiting'}>
-            {waitingChoices.map((w) => (
-              <option value={w} key={w} />
-            ))}
-          </datalist>
         </label>
       </div>
       <details className="om-more" open={!creating || undefined}>
@@ -176,15 +164,15 @@ export function Editor({ apps, initial, creating, busy, submit, cancel }: Props)
         <div className="om-form-grid">
           <label>
             批次
-            <input maxLength={500} value={d.batch} onChange={(e) => set('batch', e.target.value)} />
+            <Input maxLength={500} value={d.batch} onChange={(e) => set('batch', e.target.value)} />
           </label>
           <label>
             地点
-            <input maxLength={500} value={d.city} onChange={(e) => set('city', e.target.value)} />
+            <Input maxLength={500} value={d.city} onChange={(e) => set('city', e.target.value)} />
           </label>
           <label>
             渠道
-            <input
+            <Input
               maxLength={500}
               value={d.channel}
               onChange={(e) => set('channel', e.target.value)}
@@ -192,7 +180,7 @@ export function Editor({ apps, initial, creating, busy, submit, cancel }: Props)
           </label>
           <label>
             标签
-            <input
+            <Input
               placeholder="用逗号分隔"
               value={tags}
               onChange={(e) => setTags(e.target.value)}
@@ -200,7 +188,7 @@ export function Editor({ apps, initial, creating, busy, submit, cancel }: Props)
           </label>
           <label className="om-wide">
             投递链接
-            <input
+            <Input
               maxLength={2048}
               placeholder="https://"
               value={d.url}
@@ -212,7 +200,7 @@ export function Editor({ apps, initial, creating, busy, submit, cancel }: Props)
       </details>
       <label>
         备注
-        <textarea
+        <Input.TextArea
           rows={3}
           maxLength={20000}
           value={d.notes}
@@ -222,12 +210,12 @@ export function Editor({ apps, initial, creating, busy, submit, cancel }: Props)
       </label>
       <div className="om-submit">
         {error && <div role="alert">{error}</div>}
-        <button type="button" className="om-button" disabled={busy} onClick={cancel}>
+        <Button htmlType="button" disabled={busy} onClick={cancel}>
           取消
-        </button>
-        <button type="submit" className="om-button primary" disabled={busy}>
+        </Button>
+        <Button htmlType="submit" type="primary" disabled={busy}>
           {busy ? '保存中…' : creating ? '保存申请' : '保存修改'}
-        </button>
+        </Button>
       </div>
     </form>
   )

@@ -7,7 +7,7 @@ export function fieldTime(value: string, zone: string): string {
   return DateTime.fromISO(value, { zone }).toFormat(fieldFormat)
 }
 
-/** A browser's datetime-local input does not know which timezone the user selected. */
+/** Interpret picker fields in the selected zone, independently of the device timezone. */
 export function candidates(value: string, zone: string): DateTime[] {
   const local = DateTime.fromISO(value, { zone })
   // Luxon shifts missing times in a spring DST gap forward. Avoid silently rescheduling.

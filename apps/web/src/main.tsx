@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { ConfigProvider, Modal } from 'antd'
+import { Button, ConfigProvider, Input, Modal } from 'antd'
 import zhCN from 'antd/locale/zh_CN'
 import {
   Bell,
@@ -158,10 +158,10 @@ function Shell({ data }: { data: Workspace }) {
             <Bell size={19} />
             {unread > 0 && <i>{unread}</i>}
           </button>
-          <button className="shell-btn primary" onClick={create}>
+          <Button type="primary" className="create-app" onClick={create}>
             <Plus size={17} />
             新增申请
-          </button>
+          </Button>
           <button
             className="identity"
             aria-label={'账户设置 · ' + user.email}
@@ -210,8 +210,9 @@ function Shell({ data }: { data: Workspace }) {
           onCancel={() => setOverlay(undefined)}
         >
           <div className="stack">
-            <input
+            <Input
               autoFocus
+              allowClear
               placeholder="公司、岗位、标签或备注"
               aria-label="全部申请关键词"
               value={query}
@@ -237,9 +238,9 @@ function Shell({ data }: { data: Workspace }) {
         <Modal centered open title="通知中心" footer={null} onCancel={() => setOverlay(undefined)}>
           <div className="shell-row">
             未读 {unread} 条
-            <button className="link-btn" disabled={!unread} onClick={() => void read()}>
+            <Button type="link" disabled={!unread} onClick={() => void read()}>
               全部标为已读
-            </button>
+            </Button>
           </div>
           <div className="shell-results">
             {!notices.length && <p>暂无通知。到达提醒时间后，消息会显示在这里。</p>}
@@ -273,9 +274,18 @@ const queryClient = createQueryClient()
 createRoot(document.getElementById('root')!).render(
   <ConfigProvider
     locale={zhCN}
+    button={{ autoInsertSpace: false }}
     theme={{
       components: { Modal: { borderRadiusLG: 18 } },
-      token: { colorPrimary: '#087b66', borderRadius: 9, fontFamily: 'inherit' },
+      token: {
+        colorPrimary: '#087b66',
+        borderRadius: 9,
+        controlHeight: 36,
+        colorBorder: '#d9e3e4',
+        colorTextPlaceholder: '#788b93',
+        colorText: '#172b32',
+        fontFamily: 'inherit',
+      },
     }}
   >
     <QueryClientProvider client={queryClient}>
