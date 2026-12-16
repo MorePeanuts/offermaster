@@ -1,0 +1,87 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id           String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email        String        @unique
+  passwordHash String        @map("password_hash")
+  timezone     String        @default("Asia/Shanghai")
+  verifiedFor  String?       @map("verified_for")
+  emailEnabled Boolean       @default(false) @map("email_enabled")
+  codeDigest   String?       @map("code_digest")
+  codeExpires  DateTime?     @map("code_expires") @db.Timestamptz
+  codeAttempts Int           @default(0) @map("code_attempts")
+  sessions     Session[]
+  applications Application[]
+
+  @@map("users")
+}
+
+model Session {
+  digest  String   @id
+  ownerId String   @map("owner_id") @db.Uuid
+  expires DateTime @db.Timestamptz
+  owner   User     @relation(fields: [ownerId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([expires], map: "sessions_expiry")
+  @@map("sessions")
+}
+
+model Application {
+  ownerId   String     @map("owner_id") @db.Uuid
+  id        String     @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  version   Int        @default(1)
+  draft     Json
+  importId  String?    @map("import_id") @db.Uuid
+  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime   @default(now()) @map("updated_at") @db.Timestamptz
+  owner     User       @relation(fields: [ownerId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  history   History[]
+  reminders Reminder[]
+
+  @@id([ownerId, id])
+  @@map("applications")
+}
+
+model History {
+  ownerId     String      @map("owner_id") @db.Uuid
+  appId       String      @map("app_id") @db.Uuid
+  id          String      @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  version     Int
+  label       String
+  snapshot    Json
+  at          DateTime    @default(now()) @db.Timestamptz
+  application Application @relation(fields: [ownerId, appId], references: [ownerId, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([ownerId, appId, version])
+  @@map("history")
+}
+
+model Reminder {
+  id          String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId     String      @map("owner_id") @db.Uuid
+  appId       String      @map("app_id") @db.Uuid
+  activityId  String      @map("activity_id") @db.Uuid
+  revision    Int
+  dueAt       DateTime    @map("due_at") @db.Timestamptz
+  expiresAt   DateTime    @map("expires_at") @db.Timestamptz
+  runAt       DateTime    @map("run_at") @db.Timestamptz
+  status      String      @default("pending")
+  token       String?     @db.Uuid
+  attempts    Int         @default(0)
+  noticeAt    DateTime?   @map("notice_at") @db.Timestamptz
+  title       String?
+  isRead      Boolean     @default(false) @map("is_read")
+  application Application @relation(fields: [ownerId, appId], references: [ownerId, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([ownerId, appId, activityId, revision, dueAt])
+  @@map("reminders")
+}
