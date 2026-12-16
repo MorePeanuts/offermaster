@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { DateTime } from 'luxon'
-import { emptyDraft, stages, type Activity, type Workspace } from '../shared/model'
+import { emptyDraft, stages, type Activity, type Workspace } from '@offermaster/contracts'
 
 test('同公司两岗位，面试与补测并行，改期和撤销保留另一岗位及提醒', async ({ page }, info) => {
   const snap = async (name: string) => page.screenshot({ path: info.outputPath(name + '.png') })

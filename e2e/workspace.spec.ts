@@ -1,6 +1,6 @@
 import { test, expect, type APIRequestContext } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
-import { emptyDraft, type Workspace } from '../shared/model'
+import { emptyDraft, type Workspace } from '@offermaster/contracts'
 
 const mailBase = process.env.MAILPIT_URL || 'http://127.0.0.1:8180'
 const password = 'testing-password'

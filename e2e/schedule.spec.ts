@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import { DateTime } from 'luxon'
-import { emptyDraft, type Workspace } from '../shared/model'
+import { emptyDraft, type Workspace } from '@offermaster/contracts'
 
 test('从日历安排二面，改期后只保留一场，工作台完成状态持久化', async ({ page }) => {
   const api = page.request
