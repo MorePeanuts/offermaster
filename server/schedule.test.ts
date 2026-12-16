@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { randomUUID } from 'node:crypto'
 import type { Activity } from '../shared/model.js'
 import { schedule } from './schedule.js'
+import { reminderText } from './delivery.js'
 import { draftSchema } from './validation.js'
 import { emptyDraft } from '../shared/model.js'
 
@@ -28,6 +29,16 @@ const exam: Activity = {
 }
 
 describe('reminder semantics', () => {
+  it('distinguishes positions, opening, closing and latest-start messages', () => {
+    const draft = { ...emptyDraft(), company: '星屿科技', role: '数据分析' }
+    expect(reminderText(draft, exam, new Date(exam.start))).toBe(
+      '星屿科技 · 数据分析 · 二面 · 窗口已开放 · 2026-12-18 16:30 Asia/Shanghai 最晚开始',
+    )
+    const noDuration = { ...exam, duration: undefined }
+    expect(reminderText(draft, noDuration, new Date('2026-12-18T09:00:00Z'))).toBe(
+      '星屿科技 · 数据分析 · 二面 · 2026-12-18 18:00 Asia/Shanghai 窗口截止',
+    )
+  })
   it('merges elapsed offsets but keeps future reminders', () => {
     const now = Date.parse('2026-12-18T07:20:00Z')
     expect(schedule(event, now).map((x) => +x.due)).toEqual([now, Date.parse('2026-12-18T07:50Z')])

@@ -1,7 +1,7 @@
 import { DateTime } from 'luxon'
 import type { Pool } from 'pg'
 import type { Activity, Draft } from '../shared/model.js'
-import { targetMs } from '../shared/time.js'
+import { dateMs, targetMs } from '../shared/time.js'
 import { transaction } from './db.js'
 import { mailMode, type SendEmail } from './mail.js'
 
@@ -13,17 +13,27 @@ interface Job {
   expired: boolean
   email_enabled: boolean
   attempts: number
+  due_at: Date
 }
 
-function message(draft: Draft, activity: Activity) {
-  const what = { event: '开始', window: '最晚开始', deadline: '截止', followup: '跟进' }[
-    activity.kind
-  ]
+export function reminderText(draft: Draft, activity: Activity, due: Date) {
+  const what = {
+    event: '开始',
+    window: activity.duration ? '最晚开始' : '窗口截止',
+    deadline: '截止',
+    followup: '跟进',
+  }[activity.kind]
   const target = DateTime.fromMillis(targetMs(activity), { zone: activity.timezone })
   const when = activity.dateOnly
     ? target.toFormat('yyyy-MM-dd')
     : target.toFormat('yyyy-MM-dd HH:mm') + ' ' + activity.timezone
-  return `${draft.company} · ${activity.title} · ${when} ${what}`
+  const opening =
+    activity.kind === 'window' &&
+    activity.remindOnOpen &&
+    +due === dateMs(activity.start, activity.timezone)
+  return [draft.company, draft.role, activity.title, opening ? '窗口已开放' : '', when + ' ' + what]
+    .filter(Boolean)
+    .join(' · ')
 }
 
 async function claim(pool: Pool, mode: string) {
@@ -32,7 +42,7 @@ async function claim(pool: Pool, mode: string) {
     // already been sent. Expired tasks surface as inbox-only overdue entries.
     const { rows } = await db.query<Job>(
       `
-      SELECT r.id,r.activity_id,r.attempts,a.draft,u.email_enabled AND u.verified_for=$1 AS email_enabled,
+      SELECT r.id,r.activity_id,r.attempts,r.due_at,a.draft,u.email_enabled AND u.verified_for=$1 AS email_enabled,
              r.expires_at<=now() AS expired, EXISTS (
         SELECT 1 FROM reminders n
         WHERE (n.owner_id,n.app_id,n.activity_id,n.revision) =
@@ -52,7 +62,7 @@ async function claim(pool: Pool, mode: string) {
       await db.query("UPDATE reminders SET status='merged',token=NULL WHERE id=$1", [job.id])
       return { id: job.id }
     }
-    const title = message(job.draft, activity)
+    const title = reminderText(job.draft, activity, job.due_at)
     const status = job.expired
       ? 'expired'
       : !job.email_enabled
