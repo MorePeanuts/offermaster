@@ -1,3 +1,4 @@
+import { choose, selection } from './controls'
 import { expect, test } from '@playwright/test'
 import { emptyDraft } from '@offermaster/contracts'
 
@@ -17,7 +18,7 @@ test('move, undo, pause, close, restore and delete the intended application', as
   await panel.getByLabel('公司 / 申请名称').fill('青枫科技')
   await panel.getByLabel('岗位').fill('后端研发')
   await panel.getByLabel('求职计划').fill('秋招')
-  await panel.getByLabel('当前阶段').selectOption('面试 / 沟通')
+  await choose(page, '当前阶段', '面试 / 沟通')
   await button('技术二面').click()
   await button('保存申请').click()
   await expect(panel).toContainText('技术二面')
@@ -30,7 +31,8 @@ test('move, undo, pause, close, restore and delete the intended application', as
 
   const card = page.getByRole('article').filter({ hasText: '后端研发' })
   await expect(card).toContainText('等反馈')
-  await card.getByLabel('青枫科技 切换阶段').selectOption('录用 / 决策')
+  await card.getByLabel('青枫科技 切换阶段').click()
+  await page.getByRole('menuitem', { name: '录用 / 决策' }).click()
   await expect(page.getByRole('region', { name: '录用 / 决策' })).toContainText('青枫科技')
   await card.getByText('青枫科技').click()
   await button('撤销上次修改').click()
@@ -39,18 +41,18 @@ test('move, undo, pause, close, restore and delete the intended application', as
   await button('暂停申请').click()
   await expect(button('恢复申请')).toBeVisible()
   await button('结束申请').click()
-  await panel.getByLabel('申请结果').selectOption('主动退出')
+  await choose(page, '申请结果', '主动退出')
   await button('确认结束').click()
   await expect(panel).toContainText('已结束 · 主动退出')
   await button('关闭').click()
   await page.reload()
-  await page.getByLabel('申请状态').selectOption('closed')
+  await choose(page, '申请状态', '已结束')
   await card.getByText('青枫科技').click()
   await button('恢复申请').click()
   await expect(button('暂停申请')).toBeVisible()
   await button('关闭').click()
   await expect(card).toHaveCount(0)
-  await page.getByLabel('申请状态').selectOption('active')
+  await choose(page, '申请状态', '进行中')
   const target = page.getByRole('region', { name: '意向' })
   // Move past the activation distance and through the destination lane before releasing.
   await card.getByText('青枫科技').hover()
@@ -87,11 +89,11 @@ test('table edits persist and a batch action only affects selected applications'
   await role.press('Enter')
   await expect(page.getByRole('status', { name: '操作反馈' })).toHaveText('已修改职位')
   await page.getByLabel('选择 南景集团 产品经理').check()
-  await page.getByLabel('选择批量操作').selectOption('stage')
-  await page.getByLabel('目标阶段').selectOption('已提交')
+  await choose(page, '选择批量操作', '切换阶段')
+  await choose(page, '目标阶段', '已提交')
   await button('应用').click()
-  await expect(page.getByLabel('南景集团 阶段')).toHaveValue('已提交')
-  await expect(page.getByLabel('秋实智能 阶段')).toHaveValue('意向')
+  await expect(selection(page, '南景集团 阶段')).toContainText('已提交')
+  await expect(selection(page, '秋实智能 阶段')).toContainText('意向')
   await page.reload()
   await page.getByLabel('搜索申请').fill('产品经理')
   await expect(page.getByRole('article')).toHaveCount(1)
@@ -105,7 +107,7 @@ test('过期修改收到 409 后自动刷新工作台，保留另一端的新阶
   const { id, version } = await created.json()
   await page.reload()
   const stage = page.getByLabel('青杉科技 切换阶段')
-  await expect(stage).toHaveValue('意向')
+  await expect(stage).toHaveAttribute('title', '切换阶段 · 意向')
   const path = '/api/apps/' + id
   const remote = await page.request.put(path, {
     data: { version, label: '在另一端更新进度', draft: { ...draft, stage: '已提交' } },
@@ -114,9 +116,10 @@ test('过期修改收到 409 后自动刷新工作台，保留另一端的新阶
   const conflict = page.waitForResponse(
     (res) => res.url().endsWith(path) && res.request().method() === 'PUT',
   )
-  await stage.selectOption('面试 / 沟通')
+  await stage.click()
+  await page.getByRole('menuitem', { name: '面试 / 沟通' }).click()
   expect((await conflict).status()).toBe(409)
-  await expect(stage).toHaveValue('已提交')
+  await expect(stage).toHaveAttribute('title', '切换阶段 · 已提交')
   await expect(page.getByRole('region', { name: '已提交' })).toContainText('青杉科技')
 })
 
@@ -124,8 +127,8 @@ test('saved filters omit free text and stay local to the account', async ({ page
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   await button('筛选').click()
   await page.getByLabel('搜索申请').fill('个人联系方式')
-  await page.getByLabel('申请类型').selectOption('校招')
-  await page.getByLabel('筛选时间').selectOption('week')
+  await choose(page, '申请类型', '校招')
+  await choose(page, '筛选时间', '本周日程')
   await button('保存筛选').click()
   const filter = button('校招 · 本周日程 · 未结束')
   await expect(filter).toBeVisible()
@@ -133,8 +136,8 @@ test('saved filters omit free text and stay local to the account', async ({ page
   await button('筛选').click()
   await filter.click()
   await expect(page.getByLabel('搜索申请')).toHaveValue('')
-  await expect(page.getByLabel('筛选时间')).toHaveValue('week')
-  await expect(page.getByLabel('申请类型')).toHaveValue('校招')
+  await expect(selection(page, '筛选时间')).toContainText('本周日程')
+  await expect(selection(page, '申请类型')).toContainText('校招')
   await page.request.post('/api/logout', { data: {} })
   const response = await page.request.post('/api/register', {
     data: {

@@ -1,3 +1,4 @@
+import { fillPicker } from './controls'
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import { DateTime } from 'luxon'
@@ -29,10 +30,10 @@ test('从日历安排二面，改期后只保留一场，工作台完成状态�
   if (day.month !== now.month) await button('下个月').click()
   await button(date + '，0 项日程').click()
   await button('新增日程').click()
-  const start = dialog.getByLabel('开始时间')
-  await expect(start).toHaveValue(date + 'T09:00')
+  await expect(dialog.getByRole('textbox', { name: '开始日期' })).toHaveValue(date)
+  await expect(dialog.getByRole('textbox', { name: '开始时间', exact: true })).toHaveValue('09:00')
   await dialog.getByLabel('日程名称').fill('数据分析二面')
-  await start.fill(date + 'T14:00')
+  await fillPicker(page, '开始时间', '14:00')
   await button('保存日程').click()
   await expect(dialog).toBeHidden()
   await expect(button(date + '，1 项日程')).toHaveAttribute('aria-pressed', 'true')
@@ -40,7 +41,7 @@ test('从日历安排二面，改期后只保留一场，工作台完成状态�
   expect(first.start).toBe(day.set({ hour: 14 }).startOf('hour').toUTC().toISO())
 
   await button('数据分析二面').click()
-  await start.fill(date + 'T16:00')
+  await fillPicker(page, '开始时间', '16:00')
   await button('保存日程').click()
   await expect(dialog).toBeHidden()
   await page.reload()

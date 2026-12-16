@@ -1,3 +1,4 @@
+import { fillPicker } from './controls'
 import { expect, test } from '@playwright/test'
 import { DateTime } from 'luxon'
 import { emptyDraft, stages, type Activity, type Workspace } from '@offermaster/contracts'
@@ -84,7 +85,7 @@ test('同公司两岗位，面试与补测并行，改期和撤销保留另一�
   await card.getByText('星屿科技').click()
   const detail = page.getByRole('dialog', { name: '申请详情' })
   await detail.getByRole('button', { name: /技术二面/ }).click()
-  await page.getByLabel('开始时间').fill(at.toISODate() + 'T16:00')
+  await fillPicker(page, '开始时间', '16:00')
   await page.getByRole('button', { name: '保存日程' }).click()
   await expect(detail).toContainText('16:00')
   const workspace = async (): Promise<Workspace> =>
