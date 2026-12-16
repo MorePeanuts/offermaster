@@ -111,7 +111,10 @@ function Shell({ data, reload }: { data: Workspace; reload: () => Promise<void> 
   const [toast, setToast] = useState('')
   const timer = useRef<number>(0)
   const unread = notices.filter((n) => !n.read).length
-  const matches = filterApps(apps, { ...initialFilter, status: '', search: query })
+  const matches =
+    overlay === 'search'
+      ? filterApps(apps, { ...initialFilter, status: '', search: query }, user.timezone)
+      : []
   const notify = useCallback((msg: string) => {
     setToast(msg)
     clearTimeout(timer.current)
