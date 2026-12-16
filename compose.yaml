@@ -3,7 +3,7 @@ x-app: &app
   build: .
   restart: unless-stopped
   init: true
-  environment:
+  environment: &app-env
     DATABASE_URL: postgresql://offermaster:${POSTGRES_PASSWORD:-local_offermaster}@db:5432/offermaster
     SMTP_HOST: ${SMTP_HOST:-mailpit}
     SMTP_PORT: ${SMTP_PORT:-1025}
@@ -43,9 +43,27 @@ services:
         condition: service_healthy
 
   web:
-    <<: *app
+    build:
+      context: .
+      target: frontend
+    restart: unless-stopped
     ports:
-      - "127.0.0.1:${WEB_PORT:-3180}:3000"
+      - "127.0.0.1:${WEB_PORT:-3180}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:8080/ && wget -qO /dev/null http://127.0.0.1:8080/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 8
+      start_period: 5s
+
+  api:
+    <<: *app
+    environment:
+      <<: *app-env
+      TRUST_PROXY_HOPS: "1"
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1))"]
       interval: 10s

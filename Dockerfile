@@ -36,11 +36,16 @@ FROM manifests AS runtime-deps
 COPY pnpm-lock.yaml ./
 RUN --mount=type=cache,id=offermaster-store,target=/pnpm/store pnpm --filter @offermaster/api... --filter @offermaster/worker... install --prod --frozen-lockfile --ignore-scripts
 
+FROM caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0 AS frontend
+COPY apps/web/Caddyfile /etc/caddy/Caddyfile
+COPY --from=build /app/apps/web/dist /srv/
+USER 1000:1000
+EXPOSE 8080
+
 FROM node:24-bookworm-slim AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=runtime-deps /app/ ./
-COPY --from=build /app/apps/web/dist apps/web/dist/
 COPY --from=build /app/apps/api/dist apps/api/dist/
 COPY --from=build /app/apps/worker/dist apps/worker/dist/
 COPY --from=build /app/packages/contracts/dist packages/contracts/dist/

@@ -68,6 +68,8 @@ export async function createApp(db: PrismaClient, send?: SendEmail): Promise<INe
     },
   )
   app.disable('x-powered-by')
+  // Only Compose exposes this API behind one trusted, same-origin proxy.
+  if (process.env.TRUST_PROXY_HOPS === '1') app.set('trust proxy', 1)
   app.setGlobalPrefix('api')
   app.use(headers)
   app.use('/api', sameOrigin, express.json({ limit: '5mb' }))
@@ -80,7 +82,6 @@ export async function createApp(db: PrismaClient, send?: SendEmail): Promise<INe
     }),
   )
   app.useGlobalFilters(new HttpErrors())
-  app.useStaticAssets(process.env.WEB_ROOT || 'apps/web/dist')
   const document = createDocument(app)
   app
     .getHttpAdapter()

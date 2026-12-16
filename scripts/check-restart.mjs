@@ -44,7 +44,7 @@ try {
   }
   id = (await api('apps', { ...emptyDraft(), company: '星屿科技', activities: [activity] })).id
   assert.equal((await api('workspace')).notices.length, 0)
-  compose('stop', 'web', 'db')
+  compose('stop', 'web', 'api', 'db')
 } finally {
   compose('up', '-d', '--wait', '--no-build')
 }
