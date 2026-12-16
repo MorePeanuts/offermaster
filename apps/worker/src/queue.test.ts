@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect } from 'vitest'
 import { emptyDraft, type Activity } from '@offermaster/contracts'
-import { setupTestDb } from '@offermaster/db'
+import { setupTestDb } from '@offermaster/db/testing'
+import { createApplication } from '@offermaster/db'
 import { mailMode } from '@offermaster/integrations'
 import { openReminderQueue } from '@offermaster/integrations/queue'
 import { deliverOne } from './delivery.js'
@@ -39,10 +40,11 @@ describe.skipIf(!url)('PostgreSQL outbox → pg-boss → reminder delivery', () 
         reminders: [60],
       } satisfies Activity
       const app = await db.application.create({
-        data: {
-          ownerId: owner.id,
-          draft: { ...emptyDraft(), company: '投递测试', activities: [event] },
-        },
+        data: createApplication(owner.id, {
+          ...emptyDraft(),
+          company: '投递测试',
+          activities: [event],
+        }),
       })
       const dueAt = new Date(Date.now() - 10000)
       const { id } = await db.reminder.create({
@@ -106,7 +108,7 @@ describe.skipIf(!url)('PostgreSQL outbox → pg-boss → reminder delivery', () 
           activities: events.map((event) => ({ ...event })),
         }
         const app = await db.application.create({
-          data: { ownerId: owner.id, draft },
+          data: createApplication(owner.id, draft),
         })
         const rows = events.map((event, i) => {
           const time = i === 2 ? later : new Date(now - 10000)

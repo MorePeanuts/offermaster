@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { INestApplication } from '@nestjs/common'
-import { setupTestDb, type PrismaClient } from '@offermaster/db'
+import { setupTestDb } from '@offermaster/db/testing'
+import type { PrismaClient } from '@offermaster/db'
 import { beforeAll, afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { emptyDraft, type Activity, type Application, type Workspace } from '@offermaster/contracts'
 import { createApp } from '../apps/api/src/api.js'
@@ -123,6 +124,62 @@ describe.skipIf(!url)('HTTP + PostgreSQL + durable reminders', () => {
     ])
     expect(await request('/undo-import', { importId }, 200)).toEqual({ deleted: 1, skipped: 1 })
     expect((await request<Workspace>('/workspace')).apps.map((a) => a.id)).toEqual([first.id])
+  })
+
+  it('keeps calendar dates distinct from UTC instants and preserves reminder identity on reorder', async () => {
+    const request = browser()
+    await request('/register', { email: 'dates@example.test', password: 'local-password' })
+    const day: Activity = {
+      id: randomUUID(),
+      kind: 'window',
+      title: '补测',
+      start: '2031-04-05',
+      end: '2031-04-07',
+      dateOnly: true,
+      timezone: 'America/Los_Angeles',
+      status: 'pending',
+      note: '',
+      url: '',
+      remindOnOpen: false,
+      reminders: [10],
+    }
+    const instant: Activity = {
+      ...day,
+      id: randomUUID(),
+      dateOnly: false,
+      start: '2031-04-04T23:00:00Z',
+      end: '2031-04-05T02:00:00Z',
+      duration: 90,
+    }
+    const draft = { ...job(), activities: [day, instant], extra: { 编号: '001' }, tags: ['A', 'B'] }
+    const app = await request<Application>('/apps', draft, 200)
+    const rows = await pool.activity.findMany({ orderBy: { position: 'asc' } })
+    expect(rows[0].startsOn?.toISOString()).toBe('2031-04-05T00:00:00.000Z')
+    expect(rows[0].startsAt).toBeNull()
+    expect(rows[1].startsOn).toBeNull()
+    expect(rows[1].startsAt?.toISOString()).toBe('2031-04-04T23:00:00.000Z')
+    const ids = () =>
+      pool.reminder.findMany({ select: { id: true, status: true }, orderBy: { id: 'asc' } })
+    const before = await ids()
+    expect(before).toHaveLength(2)
+    await request(
+      '/apps/' + app.id,
+      { draft: { ...draft, activities: [instant, day] }, version: 1, label: '调整顺序' },
+      200,
+      'PUT',
+    )
+    const workspace = await request<Workspace>('/workspace')
+    expect(workspace.apps[0]).toMatchObject({
+      ...draft,
+      activities: [
+        { ...instant, start: rows[1].startsAt?.toISOString(), end: rows[1].endsAt?.toISOString() },
+        day,
+      ],
+    })
+    expect(await ids()).toEqual(before)
+    await request('/apps/' + app.id, { version: 2 }, 204, 'DELETE')
+    expect(await pool.activity.count()).toBe(0)
+    expect(await ids()).toEqual([])
   })
 
   it('gates email, invalidates reschedules, reclaims leases and retries without duplicate inbox notices', async () => {

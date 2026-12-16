@@ -1,6 +1,6 @@
 import { DateTime } from 'luxon'
 import { randomUUID } from 'node:crypto'
-import type { PrismaClient } from '@offermaster/db'
+import { readActivity, type PrismaClient } from '@offermaster/db'
 import type { Activity, Draft } from '@offermaster/contracts'
 import { dateMs, targetMs } from '@offermaster/domain'
 import { mailMode, type SendEmail } from '@offermaster/integrations'
@@ -8,7 +8,10 @@ import { mailMode, type SendEmail } from '@offermaster/integrations'
 interface Job {
   id: string
   activity_id: string
-  draft: Draft
+  company: string
+  role: string
+  owner_id: string
+  app_id: string
   newer: boolean
   expired: boolean
   email_enabled: boolean
@@ -18,7 +21,11 @@ interface Job {
   due_at: Date
 }
 
-export function reminderText(draft: Draft, activity: Activity, due: Date) {
+export function reminderText(
+  draft: Pick<Draft, 'company' | 'role'>,
+  activity: Activity,
+  due: Date,
+) {
   const what = {
     event: '开始',
     window: activity.duration ? '最晚开始' : '窗口截止',
@@ -44,7 +51,7 @@ async function claim(db: PrismaClient, mode: string, reminderId?: string) {
     // enqueue and execution. A stale job must never pick up a different row.
     const [job] = await tx.$queryRaw<Job[]>`
       SELECT r.id,r.activity_id,r.attempts,r.due_at,r.notice_at,now() AS claimed_at,
-             a.draft,u.email_enabled AND u.verified_for=${mode} AS email_enabled,
+             a.company,a.role,r.owner_id,r.app_id,u.email_enabled AND u.verified_for=${mode} AS email_enabled,
              r.expires_at<=now() AS expired, EXISTS (
         SELECT 1 FROM reminders n
         WHERE (n.owner_id,n.app_id,n.activity_id,n.revision) =
@@ -58,7 +65,12 @@ async function claim(db: PrismaClient, mode: string, reminderId?: string) {
       ORDER BY r.run_at LIMIT 1 FOR UPDATE OF r SKIP LOCKED`
     if (!job) return null
     const where = { id: job.id }
-    const activity = job.draft.activities.find((x) => x.id === job.activity_id)
+    const row = await tx.activity.findUnique({
+      where: {
+        ownerId_appId_id: { ownerId: job.owner_id, appId: job.app_id, id: job.activity_id },
+      },
+    })
+    const activity = row && readActivity(row)
     if (!activity || activity.status !== 'pending' || job.newer) {
       await tx.reminder.update({ where, data: { status: 'merged', token: null } })
       return { id: job.id }
@@ -72,7 +84,7 @@ async function claim(db: PrismaClient, mode: string, reminderId?: string) {
           ? 'failed'
           : 'sending'
     const prefix = job.expired ? '已到期 · ' : status === 'failed' ? '邮件未送达 · ' : ''
-    const title = prefix + reminderText(job.draft, activity, job.due_at)
+    const title = prefix + reminderText(job, activity, job.due_at)
     const token = status === 'sending' ? randomUUID() : null
     const attempts = job.attempts + 1
     await tx.reminder.update({

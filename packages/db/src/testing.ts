@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto'
 import { readdir, readFile } from 'node:fs/promises'
-import { Pool } from 'pg'
+import { Client } from 'pg'
 import { createDb } from './index.js'
 
 // Use migrations verbatim, including the PostgreSQL checks and partial indexes.
 export async function setupTestDb(url: string) {
   const schema = 'test_' + randomUUID().replaceAll('-', '')
-  const admin = new Pool({ connectionString: url, max: 1 })
+  const admin = new Client({ connectionString: url })
+  await admin.connect()
   const db = createDb(url, schema)
   const cleanup = async () => {
     try {

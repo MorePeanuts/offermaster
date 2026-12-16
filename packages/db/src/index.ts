@@ -3,7 +3,7 @@ import { PrismaClient } from './generated/client.js'
 
 export { PrismaClient, Prisma } from './generated/client.js'
 export { syncSchedule } from './schedule.js'
-export { setupTestDb } from './testing.js'
+export * from './applications.js'
 
 export function createDb(connectionString = process.env.DATABASE_URL, schema = 'public') {
   if (!connectionString) throw new Error('DATABASE_URL is required')

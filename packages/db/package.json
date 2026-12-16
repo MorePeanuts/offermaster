@@ -4,7 +4,8 @@
   "type": "module",
   "version": "0.1.0",
   "exports": {
-    ".": "./dist/index.js"
+    ".": "./dist/index.js",
+    "./testing": "./dist/testing.js"
   },
   "scripts": {
     "generate": "prisma generate",

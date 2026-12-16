@@ -16,8 +16,8 @@ function timing({
 }: Activity) {
   return {
     kind,
-    start,
-    end,
+    start: dateOnly ? start : Date.parse(start),
+    end: dateOnly || !end ? end : Date.parse(end),
     dateOnly,
     timezone,
     duration,
