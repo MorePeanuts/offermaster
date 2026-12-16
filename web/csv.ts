@@ -129,7 +129,18 @@ export function convert(
   const activities = fields.activities ? parseCollection(fields.activities, true) : []
   for (const key of timeFields) {
     if (!fields[key]) continue
-    const raw = fields[key].trim().replaceAll('/', '-').replace(' ', 'T')
+    const parts = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[ T](\d{1,2}):(\d{2}))?$/.exec(
+      fields[key].trim(),
+    )
+    if (!parts) throw new Error(labels[key] + '格式无效，请填写年月日和可选的时分')
+    const [, year, month, day, hour, minute] = parts
+    const raw =
+      year +
+      '-' +
+      month.padStart(2, '0') +
+      '-' +
+      day.padStart(2, '0') +
+      (hour ? 'T' + hour.padStart(2, '0') + ':' + minute : '')
     const time = DateTime.fromISO(raw, { zone: timezone })
     const dateOnly = raw.length === 10
     if (

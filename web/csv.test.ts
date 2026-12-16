@@ -7,6 +7,11 @@ function parse(text: string, zone = 'Asia/Shanghai', stages: Record<string, Stag
 }
 
 describe('表格迁移', () => {
+  it('读取常见的 Excel 单位数月份、日期和小时，避免猜测未提供的年份', () => {
+    const [a] = parse('公司,面试时间\n天禾,2027/3/7 9:00')
+    expect(a.activities[0].start).toBe('2027-03-07T01:00:00.000Z')
+    expect(() => parse('公司,面试时间\n天禾,3/7 9:00')).toThrow('格式无效')
+  })
   it('识别剪贴板的制表符和额外表头，区分同公司多岗位及批次', () => {
     const rows = parse(
       '公司\t岗位\t批次\t招聘编号\n天禾\t前端\t秋\t001\n天禾\t产品\t秋\t\n天禾\t前端\t春\t002',
