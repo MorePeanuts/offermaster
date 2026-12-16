@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { emptyDraft } from '@offermaster/contracts'
 
 test.beforeEach(async ({ page }) => {
   const email = 'board-' + crypto.randomUUID() + '@example.test'
@@ -51,7 +52,14 @@ test('move, undo, pause, close, restore and delete the intended application', as
   await expect(card).toHaveCount(0)
   await page.getByLabel('申请状态').selectOption('active')
   const target = page.getByRole('region', { name: '意向' })
-  await card.dragTo(target)
+  // Move past the activation distance and through the destination lane before releasing.
+  await card.getByText('青枫科技').hover()
+  const bounds = await target.boundingBox()
+  if (!bounds) throw new Error('目标列尚未显示')
+  await page.mouse.down()
+  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + 90, { steps: 12 })
+  await expect(target).toHaveClass(/\bover\b/)
+  await page.mouse.up()
   await expect(target).toContainText('青枫科技')
   await card.getByText('青枫科技').click()
   await button('永久删除').click()
@@ -77,7 +85,7 @@ test('table edits persist and a batch action only affects selected applications'
   const role = page.getByLabel('南景集团 职位')
   await role.fill('产品经理')
   await role.press('Enter')
-  await expect(page.getByRole('status')).toHaveText('已修改职位')
+  await expect(page.getByRole('status', { name: '操作反馈' })).toHaveText('已修改职位')
   await page.getByLabel('选择 南景集团 产品经理').check()
   await page.getByLabel('选择批量操作').selectOption('stage')
   await page.getByLabel('目标阶段').selectOption('已提交')
@@ -88,6 +96,28 @@ test('table edits persist and a batch action only affects selected applications'
   await page.getByLabel('搜索申请').fill('产品经理')
   await expect(page.getByRole('article')).toHaveCount(1)
   await expect(page.getByRole('region', { name: '已提交' })).toContainText('南景集团')
+})
+
+test('过期修改收到 409 后自动刷新工作台，保留另一端的新阶段', async ({ page }) => {
+  const draft = { ...emptyDraft(), company: '青杉科技' }
+  const created = await page.request.post('/api/apps', { data: draft })
+  expect(created.ok()).toBeTruthy()
+  const { id, version } = await created.json()
+  await page.reload()
+  const stage = page.getByLabel('青杉科技 切换阶段')
+  await expect(stage).toHaveValue('意向')
+  const path = '/api/apps/' + id
+  const remote = await page.request.put(path, {
+    data: { version, label: '在另一端更新进度', draft: { ...draft, stage: '已提交' } },
+  })
+  expect(remote.ok()).toBeTruthy()
+  const conflict = page.waitForResponse(
+    (res) => res.url().endsWith(path) && res.request().method() === 'PUT',
+  )
+  await stage.selectOption('面试 / 沟通')
+  expect((await conflict).status()).toBe(409)
+  await expect(stage).toHaveValue('已提交')
+  await expect(page.getByRole('region', { name: '已提交' })).toContainText('青杉科技')
 })
 
 test('saved filters omit free text and stay local to the account', async ({ page }) => {

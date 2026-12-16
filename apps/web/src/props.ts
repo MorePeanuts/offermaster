@@ -1,4 +1,4 @@
-import type { Activity, Application, Draft, HistoryItem, Profile } from '@offermaster/contracts'
+import type { Activity, Application, Draft, Profile } from '@offermaster/contracts'
 
 export interface Update {
   id: string
@@ -21,7 +21,6 @@ export interface BoardProps extends CommonProps {
   action: BoardAction | null
   remove: (app: Application) => Promise<void>
   clearAction: () => void
-  history: (id: string) => Promise<HistoryItem[]>
   batch: (items: Update[]) => Promise<void>
   openImport: () => void
   exportCsv: (apps: Application[]) => void

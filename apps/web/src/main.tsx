@@ -12,9 +12,11 @@ import {
   Search,
   Settings2,
 } from 'lucide-react'
-import type { Application, Workspace } from '@offermaster/contracts'
+import type { Workspace } from '@offermaster/contracts'
 import type { BoardAction, CommonProps, EditorProps } from './props'
-import { api, ApiError, cleanDraft, messageOf } from './client'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { messageOf } from './client'
+import { createQueryClient, useWorkspace, useApplicationActions } from './queries'
 import { Brand, Account, Settings } from './Account'
 import { Applications } from './applications'
 import { filterApps, initialFilter } from './applications/logic'
@@ -31,59 +33,13 @@ const pages = [
 type Page = (typeof pages)[number][0]
 
 function Root() {
-  const [space, setSpace] = useState<Workspace | null>()
-  const [failure, setFailure] = useState('')
-  const revision = useRef(0)
-  const refresh = useCallback(async () => {
-    const id = ++revision.current
-    try {
-      const result = await api<Workspace>('workspace')
-      if (id !== revision.current) return
-      setSpace((prev) => {
-        if (!prev || prev.user.email !== result.user.email) return result
-        // Keep references stable while editing; requests also carry the original version.
-        const existing = new Map(prev.apps.map((a) => [a.id, a]))
-        result.apps = result.apps.map((a) => {
-          const original = existing.get(a.id)
-          return original?.version === a.version ? original : a
-        })
-        return result
-      })
-      setFailure('')
-    } catch (e) {
-      if (id !== revision.current) return
-      if (e instanceof ApiError && e.status === 401) {
-        setSpace(null)
-        setFailure('')
-      } else setFailure(messageOf(e))
-    }
-  }, [])
-  useEffect(() => {
-    const expire = () => {
-      revision.current++
-      setSpace(null)
-    }
-    window.addEventListener('expired', expire)
-    void refresh()
-    return () => window.removeEventListener('expired', expire)
-  }, [refresh])
-  useEffect(() => {
-    if (!space) return
-    const update = () => {
-      if (!document.hidden) void refresh()
-    }
-    const timer = setInterval(update, 15000)
-    document.addEventListener('visibilitychange', update)
-    return () => {
-      clearInterval(timer)
-      document.removeEventListener('visibilitychange', update)
-    }
-  }, [!!space, refresh])
+  const { data: space, error, refetch } = useWorkspace()
+  const failure = error ? messageOf(error) : ''
   return (
     <>
       {failure && (
         <div className="warning-banner" role="alert">
-          {failure}　<button onClick={refresh}>重新连接</button>
+          {failure}　<button onClick={() => void refetch()}>重新连接</button>
         </div>
       )}
       {space === undefined ? (
@@ -92,15 +48,15 @@ function Root() {
           正在连接工作台…
         </div>
       ) : space === null ? (
-        <Account reload={refresh} />
+        <Account />
       ) : (
-        <Shell key={space.user.email} data={space} reload={refresh} />
+        <Shell key={space.user.email} data={space} />
       )}
     </>
   )
 }
 
-function Shell({ data, reload }: { data: Workspace; reload: () => Promise<void> }) {
+function Shell({ data }: { data: Workspace }) {
   const { apps, user, notices } = data
   const [page, setPage] = useState<Page>('apps')
   const [view, setView] = useState<'board' | 'table'>('board')
@@ -147,30 +103,17 @@ function Shell({ data, reload }: { data: Workspace; reload: () => Promise<void> 
     setPage('apps')
     setAction(action)
   }
-  async function change<T = void>(path: string, body: unknown, method?: string) {
-    try {
-      return await api<T>(path, body, method)
-    } finally {
-      await reload()
-    }
-  }
+  const actions = useApplicationActions()
   const shared: CommonProps = {
     apps,
     user,
     notify,
     openApp: (app) => open({ kind: 'detail', id: app.id }),
     editActivity: (app, activity, date) => setEditor({ app, activity, date }),
-    save: async (draft, app, label = '编辑申请') =>
-      app
-        ? change<Application>(
-            'apps/' + app.id,
-            { draft: cleanDraft(draft), version: app.version, label },
-            'PUT',
-          )
-        : change<Application>('apps', cleanDraft(draft)),
+    save: actions.save,
   }
   const create = () => open({ kind: 'new' })
-  const read = (id?: string) => change('read', { id }).catch((e) => notify(messageOf(e)))
+  const read = (id?: string) => actions.read(id).catch((e) => notify(messageOf(e)))
   return (
     <div className="shell">
       <aside className="rail">
@@ -229,23 +172,13 @@ function Shell({ data, reload }: { data: Workspace; reload: () => Promise<void> 
               setView={setView}
               action={action}
               clearAction={() => setAction(null)}
-              remove={(app) => change('apps/' + app.id, { version: app.version }, 'DELETE')}
+              remove={actions.remove}
               openImport={() => setOverlay('import')}
               exportCsv={exportCsv}
-              history={(id) => api('apps/' + id + '/history')}
-              batch={(items) =>
-                change('batch', {
-                  items: items.map((item) => ({ ...item, draft: cleanDraft(item.draft) })),
-                })
-              }
+              batch={actions.batch}
             />
           ) : page === 'settings' ? (
-            <Settings
-              {...data}
-              reload={reload}
-              notify={notify}
-              logout={() => change('logout', {})}
-            />
+            <Settings {...data} notify={notify} />
           ) : (
             <Schedule {...shared} view={page} newApp={create} />
           )}
@@ -256,8 +189,8 @@ function Shell({ data, reload }: { data: Workspace; reload: () => Promise<void> 
           apps={apps}
           timezone={user.timezone}
           close={() => setOverlay(undefined)}
-          apply={(items) => change('import', { items })}
-          undo={(importId) => change('undo-import', { importId })}
+          apply={actions.apply}
+          undo={actions.undo}
           notify={notify}
         />
       )}
@@ -315,7 +248,7 @@ function Shell({ data, reload }: { data: Workspace; reload: () => Promise<void> 
       )}
       {editor && <ActivityEditor {...shared} {...editor} close={() => setEditor(undefined)} />}
       {toast && (
-        <div className="shell-toast" role="status">
+        <div className="shell-toast" role="status" aria-label="操作反馈">
           {toast}
         </div>
       )}
@@ -323,11 +256,14 @@ function Shell({ data, reload }: { data: Workspace; reload: () => Promise<void> 
   )
 }
 
+const queryClient = createQueryClient()
 createRoot(document.getElementById('root')!).render(
   <ConfigProvider
     locale={zhCN}
     theme={{ token: { colorPrimary: '#087b66', borderRadius: 9, fontFamily: 'inherit' } }}
   >
-    <Root />
+    <QueryClientProvider client={queryClient}>
+      <Root />
+    </QueryClientProvider>
   </ConfigProvider>,
 )

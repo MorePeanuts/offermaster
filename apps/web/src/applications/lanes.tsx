@@ -1,4 +1,15 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
+import {
+  DndContext,
+  MouseSensor,
+  TouchSensor,
+  pointerWithin,
+  useDraggable,
+  useDroppable,
+  useSensor,
+  useSensors,
+} from '@dnd-kit/core'
+import { CSS } from '@dnd-kit/utilities'
 import { ArrowRightLeft, CalendarClock, CalendarPlus, Plus } from 'lucide-react'
 import { stages, type Application, type Stage } from '@offermaster/contracts'
 import { targetMs } from '@offermaster/domain'
@@ -43,7 +54,10 @@ interface Props extends BoardProps {
 export function Lanes({ apps, user, save, notify, editActivity, show, add }: Props) {
   const [moving, setMoving] = useState('')
   const [dragging, setDragging] = useState<Application>()
-  const [over, setOver] = useState<Stage>()
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 240, tolerance: 7 } }),
+  )
 
   async function changeStage(app: Application, stage: Stage) {
     if (moving || stage === app.stage || app.status === 'closed') return
@@ -59,118 +73,160 @@ export function Lanes({ apps, user, save, notify, editActivity, show, add }: Pro
   }
 
   return (
-    <div className="om-lanes">
-      {stages.map((stage, i) => {
-        const list = apps.filter((a) => a.stage === stage)
-        return (
-          <section
-            key={stage}
-            aria-label={stage}
-            className={'om-lane lane-' + i + (over === stage ? ' over' : '')}
-            onDragOver={(event) => {
-              if (!dragging || dragging.stage === stage) return
-              event.preventDefault()
-              event.dataTransfer.dropEffect = 'move'
-              setOver(stage)
-            }}
-            onDragLeave={(e) => {
-              if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(undefined)
-            }}
-            onDrop={(e) => {
-              if (!dragging) return
-              e.preventDefault()
-              void changeStage(dragging, stage)
-              setOver(undefined)
-              setDragging(undefined)
-            }}
-          >
-            <div className="om-lane-head">
-              <i />
-              <h2>{stage}</h2>
-              <span>{list.length}</span>
-              <button
-                className="om-icon"
-                aria-label={'在' + stage + '阶段新增申请'}
-                onClick={() => add(stage)}
-              >
-                <Plus size={17} />
-              </button>
-            </div>
-            {list.map((a) => {
-              const closed = a.status === 'closed'
-              const hasNext = a.activities.some((act) => act.status === 'pending')
-              return (
-                <article
+    <DndContext
+      sensors={sensors}
+      collisionDetection={pointerWithin}
+      accessibility={{
+        screenReaderInstructions: {
+          draggable: '使用卡片下方的切换阶段菜单移动申请。',
+        },
+        announcements: {
+          onDragStart: () => '已选中申请卡片',
+          onDragOver: ({ over }) => (over ? '目标阶段：' + over.id : '请选择目标阶段'),
+          onDragEnd: () => '拖动结束',
+          onDragCancel: () => '已取消移动',
+        },
+      }}
+      onDragStart={({ active }) => setDragging(apps.find((a) => a.id === active.id))}
+      onDragCancel={() => setDragging(undefined)}
+      onDragEnd={({ over }) => {
+        // Keep the version from drag start, even if a poll refreshed the board in the meantime.
+        const stage = stages.find((s) => s === over?.id)
+        if (stage && dragging) void changeStage(dragging, stage)
+        setDragging(undefined)
+      }}
+    >
+      <div className="om-lanes">
+        {stages.map((stage) => {
+          const list = apps.filter((a) => a.stage === stage)
+          return (
+            <Lane stage={stage} key={stage} count={list.length} add={add} origin={dragging?.stage}>
+              {list.map((a) => (
+                <Ticket
                   key={a.id}
-                  className={'om-ticket' + (dragging?.id === a.id ? ' dragging' : '')}
-                  draggable={!closed && !moving}
-                  onDragStart={(e) => {
-                    e.dataTransfer.setData('text/plain', a.id)
-                    e.dataTransfer.effectAllowed = 'move'
-                    setDragging(a)
-                  }}
-                  onDragEnd={() => {
-                    setDragging(undefined)
-                    setOver(undefined)
-                  }}
-                >
-                  <button type="button" className="om-ticket-main" onClick={() => show(a)}>
-                    <span className="om-card-title">
-                      <Avatar name={a.company} />
-                      <span>
-                        <strong>{a.company}</strong>
-                        <span>{a.role || a.plan || a.city || a.type}</span>
-                      </span>
-                    </span>
-                    <span className="om-badges">
-                      {a.status !== 'active' && (
-                        <span>{(closed && a.result) || statuses[a.status]}</span>
-                      )}
-                      <span>{a.type}</span>
-                      {a.step && <span className="om-step">{a.step}</span>}
-                      {hasNext && a.waiting && <span>{a.waiting}</span>}
-                    </span>
-                  </button>
-                  <div className="om-card-actions">
-                    <button
-                      onClick={() => (hasNext || closed ? show(a) : editActivity(a))}
-                      title={hasNext || closed ? '查看申请' : '添加日程'}
-                    >
-                      {hasNext ? (
-                        <CalendarClock size={14} />
-                      ) : (
-                        !closed && <CalendarPlus size={14} />
-                      )}
-                      <NextAction app={a} zone={user.timezone} />
-                    </button>
-                    {!closed && (
-                      <label title="切换阶段" className="om-move">
-                        <ArrowRightLeft size={14} />
-                        <select
-                          aria-label={a.company + ' 切换阶段'}
-                          value={a.stage}
-                          disabled={!!moving}
-                          onChange={(e) => void changeStage(a, e.target.value as Stage)}
-                        >
-                          {stages.map((s) => (
-                            <option key={s}>{s}</option>
-                          ))}
-                        </select>
-                      </label>
-                    )}
-                  </div>
-                </article>
-              )
-            })}
-            {!list.length && (
-              <button className="om-empty-lane" onClick={() => add(stage)}>
-                <Plus size={14} />
-                添加申请
-              </button>
-            )}
-          </section>
-        )
-      })}
-    </div>
+                  app={a}
+                  user={user}
+                  moving={!!moving}
+                  changeStage={changeStage}
+                  editActivity={editActivity}
+                  show={show}
+                />
+              ))}
+            </Lane>
+          )
+        })}
+      </div>
+    </DndContext>
+  )
+}
+
+interface LaneProps {
+  stage: Stage
+  origin?: Stage
+  count: number
+  add: Props['add']
+  children: ReactNode
+}
+
+function Lane({ stage, origin, count, add, children }: LaneProps) {
+  const { isOver, setNodeRef } = useDroppable({ id: stage })
+  return (
+    <section
+      ref={setNodeRef}
+      aria-label={stage}
+      className={
+        'om-lane lane-' + stages.indexOf(stage) + (isOver && origin !== stage ? ' over' : '')
+      }
+    >
+      <div className="om-lane-head">
+        <i />
+        <h2>{stage}</h2>
+        <span>{count}</span>
+        <button
+          className="om-icon"
+          aria-label={'在' + stage + '阶段新增申请'}
+          onClick={() => add(stage)}
+        >
+          <Plus size={17} />
+        </button>
+      </div>
+      {children}
+      {!count && (
+        <button className="om-empty-lane" onClick={() => add(stage)}>
+          <Plus size={14} />
+          添加申请
+        </button>
+      )}
+    </section>
+  )
+}
+
+interface TicketProps extends Pick<Props, 'user' | 'show' | 'editActivity'> {
+  app: Application
+  moving: boolean
+  changeStage: (app: Application, stage: Stage) => Promise<void>
+}
+
+function Ticket({ app: a, user, moving, changeStage, editActivity, show }: TicketProps) {
+  const closed = a.status === 'closed'
+  const hasNext = a.activities.some((act) => act.status === 'pending')
+  // Only the card body starts a drag. The action row remains keyboard- and touch-operable.
+  const { listeners, setNodeRef, setActivatorNodeRef, isDragging, transform } = useDraggable({
+    id: a.id,
+    disabled: closed || moving,
+  })
+  return (
+    <article
+      ref={setNodeRef}
+      className={'om-ticket' + (isDragging ? ' dragging' : '')}
+      style={{ transform: CSS.Translate.toString(transform) }}
+    >
+      <button
+        ref={setActivatorNodeRef}
+        {...listeners}
+        type="button"
+        data-movable={listeners ? '' : undefined}
+        className="om-ticket-main"
+        onClick={() => show(a)}
+      >
+        <span className="om-card-title">
+          <Avatar name={a.company} />
+          <span>
+            <strong>{a.company}</strong>
+            <span>{a.role || a.plan || a.city || a.type}</span>
+          </span>
+        </span>
+        <span className="om-badges">
+          {a.status !== 'active' && <span>{(closed && a.result) || statuses[a.status]}</span>}
+          <span>{a.type}</span>
+          {a.step && <span className="om-step">{a.step}</span>}
+          {hasNext && a.waiting && <span>{a.waiting}</span>}
+        </span>
+      </button>
+      <div className="om-card-actions">
+        <button
+          onClick={() => (hasNext || closed ? show(a) : editActivity(a))}
+          title={hasNext || closed ? '查看申请' : '添加日程'}
+        >
+          {hasNext ? <CalendarClock size={14} /> : !closed && <CalendarPlus size={14} />}
+          <NextAction app={a} zone={user.timezone} />
+        </button>
+        {!closed && (
+          <label title="切换阶段" className="om-move">
+            <ArrowRightLeft size={14} />
+            <select
+              aria-label={a.company + ' 切换阶段'}
+              value={a.stage}
+              disabled={moving}
+              onChange={(e) => void changeStage(a, e.target.value as Stage)}
+            >
+              {stages.map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+            </select>
+          </label>
+        )}
+      </div>
+    </article>
   )
 }

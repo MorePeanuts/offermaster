@@ -105,7 +105,7 @@ test('同公司两岗位，面试与补测并行，改期和撤销保留另一�
   await widthOK()
   const search = page.getByLabel('搜索申请')
   expect((await search.boundingBox())?.width).toBeGreaterThan(130)
-  await expect(page.getByRole('status')).toHaveCount(0)
+  await expect(page.getByRole('status', { name: '操作反馈' })).toHaveCount(0)
   await snap('mobile')
   await page.getByText('工作台', { exact: true }).click()
   await widthOK()

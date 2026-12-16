@@ -1,3 +1,4 @@
+import { useHistory } from '../queries'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
@@ -234,7 +235,6 @@ function Details({
   app,
   user,
   editActivity,
-  history,
   go,
   apply,
   busy,
@@ -244,26 +244,7 @@ function Details({
   apply: (d: Draft, label: string) => void
   busy: boolean
 }) {
-  const [timeline, setTimeline] = useState<HistoryItem[]>()
-  const [error, setError] = useState('')
-  const load = useRef(history)
-  load.current = history
-  useEffect(() => {
-    let mounted = true
-    setTimeline(undefined)
-    setError('')
-    load
-      .current(app.id)
-      .then((items) => {
-        if (mounted) setTimeline([...items].sort((a, b) => b.version - a.version))
-      })
-      .catch((err) => {
-        if (mounted) setError(err.message)
-      })
-    return () => {
-      mounted = false
-    }
-  }, [app.id, app.version])
+  const { data: timeline, error } = useHistory(app)
 
   const active = app.status === 'active'
   const closed = app.status === 'closed'
@@ -375,7 +356,7 @@ function Details({
             </button>
           )}
         </div>
-        {!timeline && <p>{error || '正在获取历史…'}</p>}
+        {!timeline && <p>{error?.message || '正在获取历史…'}</p>}
         {timeline?.map((entry) => (
           <details key={entry.id} className="om-history">
             <summary>

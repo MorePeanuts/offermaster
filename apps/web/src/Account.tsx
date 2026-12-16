@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ArrowRight, BellRing, Check, Clock3, LogOut, MailCheck, ShieldCheck } from 'lucide-react'
 import type { Workspace } from '@offermaster/contracts'
 import { api, messageOf } from './client'
+import { useLogout, useWorkspaceMutation } from './queries'
 
 export function Brand() {
   return (
@@ -12,10 +13,11 @@ export function Brand() {
   )
 }
 
-export function Account({ reload }: { reload: () => Promise<void> }) {
+export function Account() {
   const [create, setCreate] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const auth = useWorkspaceMutation(create ? api.register : api.login)
+  const busy = auth.isPending
+  const error = auth.error && messageOf(auth.error)
   return (
     <main className="welcome">
       <div className="welcome-intro">
@@ -56,22 +58,13 @@ export function Account({ reload }: { reload: () => Promise<void> }) {
       <section className="access">
         <form
           className="stack"
-          onSubmit={async (e) => {
+          onSubmit={(e) => {
             e.preventDefault()
             const data = new FormData(e.currentTarget)
-            setBusy(true)
-            setError('')
-            try {
-              await api(create ? 'register' : 'login', {
-                email: String(data.get('email')).trim(),
-                password: data.get('password'),
-              })
-              await reload()
-            } catch (e) {
-              setError(messageOf(e))
-            } finally {
-              setBusy(false)
-            }
+            auth.mutate({
+              email: String(data.get('email')).trim(),
+              password: String(data.get('password')),
+            })
           }}
         >
           <h2>{create ? '创建个人账号' : '登录工作台'}</h2>
@@ -83,7 +76,7 @@ export function Account({ reload }: { reload: () => Promise<void> }) {
               disabled={busy}
               onClick={() => {
                 setCreate(!create)
-                setError('')
+                auth.reset()
               }}
             >
               {create ? '返回登录' : '注册账号'}
@@ -130,27 +123,30 @@ export function Account({ reload }: { reload: () => Promise<void> }) {
 }
 
 interface SettingsProps extends Pick<Workspace, 'user' | 'mailMode'> {
-  reload: () => Promise<void>
-  logout: () => Promise<void>
   notify: (message: string) => void
 }
-export function Settings({ user, mailMode, reload, logout, notify }: SettingsProps) {
+export function Settings({ user, mailMode, notify }: SettingsProps) {
   const [zone, setZone] = useState(user.timezone)
   const [enabled, setEnabled] = useState(user.emailEnabled)
   const [code, setCode] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  async function perform(fn: () => Promise<void>, status?: string) {
-    setBusy(true)
-    setError('')
-    try {
-      await fn()
-      if (status) notify(status)
-    } catch (e) {
-      setError(messageOf(e))
-    } finally {
-      setBusy(false)
+  const logout = useLogout()
+  const settings = useWorkspaceMutation((action: 'send' | 'test' | 'verify' | 'save') => {
+    switch (action) {
+      case 'send':
+        return api.sendCode()
+      case 'test':
+        return api.testEmail()
+      case 'verify':
+        return api.verify({ code })
+      case 'save':
+        return api.settings({ timezone: zone, emailEnabled: enabled })
     }
+  })
+  const busy = settings.isPending || logout.isPending
+  const error = settings.error || logout.error
+  const perform = (action: Parameters<typeof settings.mutate>[0], status: string) => {
+    logout.reset()
+    settings.mutate(action, { onSuccess: () => notify(status) })
   }
   const zones = new Set([
     user.timezone,
@@ -166,7 +162,14 @@ export function Settings({ user, mailMode, reload, logout, notify }: SettingsPro
       <div className="stack">
         <div className="shell-row">
           <b>{user.email}</b>
-          <button className="shell-btn" disabled={busy} onClick={() => perform(logout)}>
+          <button
+            className="shell-btn"
+            disabled={busy}
+            onClick={() => {
+              settings.reset()
+              logout.mutate()
+            }}
+          >
             <LogOut size={15} />
             退出登录
           </button>
@@ -204,7 +207,7 @@ export function Settings({ user, mailMode, reload, logout, notify }: SettingsPro
               <button
                 className="shell-btn"
                 disabled={busy || mailMode === 'off'}
-                onClick={() => perform(() => api('test-email', {}), '测试邮件已提交')}
+                onClick={() => perform('test', '测试邮件已提交')}
               >
                 发送测试邮件
               </button>
@@ -224,19 +227,14 @@ export function Settings({ user, mailMode, reload, logout, notify }: SettingsPro
             <button
               className="shell-btn"
               disabled={busy || mailMode === 'off'}
-              onClick={() => perform(() => api('send-code', {}), '验证码已发送，10 分钟内有效')}
+              onClick={() => perform('send', '验证码已发送，10 分钟内有效')}
             >
               获取验证码
             </button>
             <button
               className="shell-btn"
               disabled={busy || !/^\d{6}$/.test(code)}
-              onClick={() =>
-                perform(async () => {
-                  await api('verify', { code })
-                  await reload()
-                }, '邮箱已验证，请选择是否开启提醒')
-              }
+              onClick={() => perform('verify', '邮箱已验证，请选择是否开启提醒')}
             >
               验证邮箱
             </button>
@@ -244,19 +242,14 @@ export function Settings({ user, mailMode, reload, logout, notify }: SettingsPro
         )}
         {error && (
           <div role="alert" className="form-error">
-            {error}
+            {messageOf(error)}
           </div>
         )}
         <div>
           <button
             className="shell-btn primary"
             disabled={busy}
-            onClick={() =>
-              perform(async () => {
-                await api('settings', { timezone: zone, emailEnabled: enabled })
-                await reload()
-              }, '已保存设置')
-            }
+            onClick={() => perform('save', '已保存设置')}
           >
             保存设置
           </button>

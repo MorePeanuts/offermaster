@@ -307,17 +307,24 @@
   box-shadow: 0 3px 8px #172b320c;
 }
 .om-ticket.dragging {
-  opacity: 0.45;
-}
-.om-ticket-main {
-  width: 100%;
-  flex-direction: column;
+  position: relative;
+  z-index: 5;
+  opacity: 0.9;
+  pointer-events: none;
+  box-shadow: 0 8px 18px #172b3226;
 }
 .om-apps .om-ticket-main {
+  width: 100%;
+  flex-direction: column;
+  user-select: none;
+  -webkit-touch-callout: none;
   align-items: stretch;
   text-align: left;
   padding: 13px 12px 10px;
   gap: 11px;
+}
+.om-ticket-main[data-movable] {
+  cursor: grab;
 }
 .om-card-title {
   display: flex;
