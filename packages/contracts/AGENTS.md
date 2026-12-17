@@ -6,7 +6,7 @@ Follow the [repository guidelines](../../AGENTS.md). Run commands from the works
 
 Keep shared TypeScript models, stage names, and draft defaults in `src/model.ts`. Define reusable Zod validators in `src/validation.ts` and request bodies in `src/requests.ts`. Export shared runtime definitions through `src/index.ts`. Keep these modules usable in a browser.
 
-When adding a field, update the model, validator, and applicable defaults together. Check how older history snapshots and CSV imports behave when the field is missing. Preserve the distinction between an editable `Draft` and server-managed `Application` fields such as ID and version.
+When adding a field, update the model, validator, and applicable defaults together. Check how older history snapshots behave when the field is missing. Preserve the distinction between an editable `Draft` and server-managed `Application` fields such as ID and version.
 
 ## Generated API Types
 

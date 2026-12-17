@@ -22,8 +22,6 @@ export interface BoardProps extends CommonProps {
   remove: (app: Application) => Promise<void>
   clearAction: () => void
   batch: (items: Update[]) => Promise<void>
-  openImport: () => void
-  exportCsv: (apps: Application[]) => void
 }
 export interface ScheduleProps extends CommonProps {
   view: 'home' | 'calendar'

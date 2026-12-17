@@ -95,18 +95,4 @@ export class ApplicationsController {
   batchUpdate(@CurrentUser() user: Identity, @Input('Batch') input: InputOf<'Batch'>) {
     return this.applications.batch(user.ownerId, input)
   }
-
-  @Post('import')
-  @HttpCode(200)
-  @Output('ImportResult')
-  importApplications(@CurrentUser() user: Identity, @Input('Import') input: InputOf<'Import'>) {
-    return this.applications.import(user.ownerId, input)
-  }
-
-  @Post('undo-import')
-  @HttpCode(200)
-  @Output('UndoResult')
-  undoImport(@CurrentUser() user: Identity, @Input('UndoImport') input: InputOf<'UndoImport'>) {
-    return this.applications.undoImport(user.ownerId, input)
-  }
 }

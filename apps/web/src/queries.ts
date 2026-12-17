@@ -84,8 +84,6 @@ export function useApplicationActions() {
   const batch = useWorkspaceMutation((items: Update[]) =>
     api.batch({ items: items.map((item) => ({ ...item, draft: cleanDraft(item.draft) })) }),
   )
-  const apply = useWorkspaceMutation((items: Draft[]) => api.importApps({ items }))
-  const undo = useWorkspaceMutation((importId: string) => api.undoImport({ importId }))
   const read = useWorkspaceMutation((id?: string) => api.read({ id }))
 
   return {
@@ -93,8 +91,6 @@ export function useApplicationActions() {
       save.mutateAsync({ draft, app, label }),
     remove: remove.mutateAsync,
     batch: batch.mutateAsync,
-    apply: apply.mutateAsync,
-    undo: undo.mutateAsync,
     read: read.mutateAsync,
   }
 }

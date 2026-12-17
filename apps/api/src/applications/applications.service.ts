@@ -37,7 +37,6 @@ function serialize(row: ApplicationRow, draft: Draft): Application {
     version: row.version,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
-    importId: row.importId ?? undefined,
   }
 }
 
@@ -164,16 +163,12 @@ export class ApplicationsService {
     return app
   }
 
-  private async insert(tx: Transaction, ownerId: string, draft: Draft, importId?: string) {
-    draft = draftSchema.parse(withNamedStep(draft, new Date().toISOString(), randomUUID()))
-    const row = await tx.application.create({
-      data: createApplication(ownerId, draft, importId),
+  create(ownerId: string, input: Draft) {
+    const draft = draftSchema.parse(withNamedStep(input, new Date().toISOString(), randomUUID()))
+    return this.db.$transaction(async (tx) => {
+      const row = await tx.application.create({ data: createApplication(ownerId, draft) })
+      return this.record(tx, row, draft, '创建申请')
     })
-    return this.record(tx, row, draft, importId ? '从表格导入' : '创建申请')
-  }
-
-  create(ownerId: string, draft: Draft) {
-    return this.db.$transaction((tx) => this.insert(tx, ownerId, draft))
   }
 
   async preview(ownerId: string, id: string, input: InputOf<'Progress'>) {
@@ -236,33 +231,6 @@ export class ApplicationsService {
     const sorted = items.toSorted((a, b) => a.id.localeCompare(b.id))
     await this.db.$transaction(async (tx) => {
       for (const item of sorted) await this.edit(tx, ownerId, item.id, item)
-    }, bulkOptions)
-  }
-
-  async import(ownerId: string, { items }: InputOf<'Import'>) {
-    const importId = randomUUID()
-    await this.db.$transaction(async (tx) => {
-      for (const draft of items) await this.insert(tx, ownerId, draft, importId)
-    }, bulkOptions)
-    return { importId }
-  }
-
-  undoImport(ownerId: string, { importId }: InputOf<'UndoImport'>) {
-    return this.db.$transaction(async (tx) => {
-      // Acquire locks in batch-edit order and check version at deletion time.
-      const imported = await tx.application.findMany({
-        where: { ownerId, importId },
-        select: { id: true },
-        orderBy: { id: 'asc' },
-      })
-      let deleted = 0
-      for (const { id } of imported) {
-        const row = await tx.application.deleteMany({
-          where: { ownerId, id, importId, version: 1 },
-        })
-        deleted += row.count
-      }
-      return { deleted, skipped: imported.length - deleted }
     }, bulkOptions)
   }
 }

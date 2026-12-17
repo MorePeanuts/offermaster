@@ -6,7 +6,6 @@ Follow the [repository guidelines](../../AGENTS.md). Run commands from the works
 
 - Use `src/main.tsx` for navigation and the authenticated shell. Keep account controls in `Account.tsx`.
 - Put board, table, and application editor changes in `src/applications/`. Keep calendar, activity forms, and ICS export in `src/schedule/`.
-- Keep CSV parsing and mapping in `src/csv.ts` so tests can exercise them independently of `Transfer.tsx`.
 
 ## Data and Interaction
 

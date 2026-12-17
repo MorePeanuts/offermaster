@@ -35,8 +35,6 @@ describe('跨端 HTTP 契约', () => {
       ['delete', 'apps/{id}', 'Delete', null],
       ['get', 'apps/{id}/history', null, 'History'],
       ['post', 'batch', 'Batch', null],
-      ['post', 'import', 'Import', 'ImportResult'],
-      ['post', 'undo-import', 'UndoImport', 'UndoResult'],
     ] as const
     const content = (schema: string) => ({
       content: { 'application/json': { schema: { $ref: '#/components/schemas/' + schema } } },
@@ -67,6 +65,9 @@ describe('跨端 HTTP 契约', () => {
       if (['login', 'register', 'health'].includes(path)) expect(op?.security ?? []).toEqual([])
       else expect(op?.security, path).toEqual([{ session: [] }])
     }
+    expect(Object.keys(document.paths).sort()).toEqual(
+      [...new Set(endpoints.map(([, path]) => '/api/' + path))].sort(),
+    )
     expect(ids.size).toBe(endpoints.length)
   })
 

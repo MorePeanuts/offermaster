@@ -71,8 +71,10 @@ test('同公司两岗位，面试与补测并行，改期和撤销保留另一�
           ? [{ ...event, id: crypto.randomUUID(), title: '在线笔试' }]
           : [],
   }))
-  const res = await page.request.post('/api/import', { data: { items } })
-  expect(res.ok()).toBe(true)
+  for (const data of items) {
+    const res = await page.request.post('/api/apps', { data })
+    expect(res.ok()).toBe(true)
+  }
   await page.reload()
   await expect(page.getByRole('article')).toHaveCount(15)
   const card = page

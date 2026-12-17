@@ -67,8 +67,6 @@ export const api = {
   remove: (id: string, body: Schema['Delete']) =>
     noContent(client.DELETE('/api/apps/{id}', { params: pathParams(id), body })),
   batch: (body: Schema['Batch']) => noContent(client.POST('/api/batch', { body })),
-  importApps: (body: Schema['Import']) => payload(client.POST('/api/import', { body })),
-  undoImport: (body: Schema['UndoImport']) => payload(client.POST('/api/undo-import', { body })),
 }
 export function cleanDraft(app: Draft): Draft {
   return Object.fromEntries(

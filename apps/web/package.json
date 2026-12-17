@@ -17,14 +17,12 @@
     "lucide-react": "^0.562.0",
     "luxon": "^3.7.2",
     "openapi-fetch": "^0.15.0",
-    "papaparse": "^5.5.3",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "zod": "^4.1.0"
   },
   "devDependencies": {
     "@types/luxon": "^3.7.1",
-    "@types/papaparse": "^5.3.16",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^5.1.0",

@@ -1,5 +1,4 @@
 import { test, expect, type APIRequestContext } from '@playwright/test'
-import { readFile } from 'node:fs/promises'
 import { emptyDraft, type Workspace } from '@offermaster/contracts'
 
 const mailBase = process.env.MAILPIT_URL || 'http://127.0.0.1:8180'
@@ -81,38 +80,4 @@ test('注册、邮箱验证、关闭网页后 SMTP 提醒、登录和站内已�
   const data: Workspace = await (await context.request.get('/api/workspace')).json()
   expect(data.notices).toMatchObject([{ read: true }])
   expect(data.user.emailEnabled).toBe(true)
-})
-
-test('从 Excel 粘贴、检查重复行、下载 CSV 并撤销', async ({ page }) => {
-  const response = await page.request.post('/api/register', {
-    data: { email: account(), password },
-  })
-  expect(response.ok()).toBeTruthy()
-  await page.goto('/')
-  await page.getByText('从表格粘贴').click()
-  const dialog = page.getByRole('dialog')
-  await dialog
-    .getByRole('textbox')
-    .fill(
-      '公司\t岗位\t进度\t批次\n林海\t数据\t二面\t春招\n林海\t数据\t二面\t春招\n林海\t研发\t笔试\t秋招',
-    )
-  await dialog.getByText('预览导入').click()
-  await expect(dialog).toContainText('重复，跳过')
-  await dialog.getByText('确认导入 2 条').click()
-  await expect(page.getByRole('article')).toHaveCount(2)
-  const file = page.waitForEvent('download')
-  await page.getByRole('button', { name: '导出', exact: true }).click()
-  const csv = await readFile(await (await file).path(), 'utf8')
-  expect(csv).toContain('春招')
-  expect(csv).toContain('秋招')
-  await page.getByRole('button', { name: '导入', exact: true }).click()
-  await dialog.getByText(/已导入的批次/).click()
-  await dialog.getByText('撤销该批次').click()
-  await page.getByRole('button', { name: '取消', exact: true }).click()
-  await expect(dialog.getByText('撤销该批次')).toBeVisible()
-  await dialog.getByText('撤销该批次').click()
-  await page.getByRole('button', { name: '确认撤销' }).click()
-  await expect(page.getByRole('article')).toHaveCount(0)
-  await page.reload()
-  await expect(page.getByText('从第一份申请开始')).toBeVisible()
 })

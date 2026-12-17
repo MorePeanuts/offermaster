@@ -139,8 +139,7 @@ button svg {
   max-height: 50vh;
   overflow: auto;
 }
-.shell-results button,
-.batch-row {
+.shell-results button {
   display: flex;
   padding: 12px 6px;
   width: 100%;
@@ -196,20 +195,6 @@ button svg {
   justify-items: center;
   gap: 18px;
   margin: 28vh auto;
-}
-.transfer {
-  padding-top: 12px;
-}
-.map-grid {
-  display: grid;
-  gap: 10px;
-  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
-  max-height: 30dvh;
-  overflow: auto;
-  padding: 4px;
-}
-.transfer td [role='alert'] {
-  color: #a23b21;
 }
 .ant-segmented-item-icon svg {
   vertical-align: middle;

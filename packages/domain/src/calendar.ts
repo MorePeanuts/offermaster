@@ -12,7 +12,7 @@ export function entriesOf(apps: Application[]): Entry[] {
 }
 
 export function replaceActivity(app: Application, item: Activity): Draft {
-  const { id, version, createdAt, updatedAt, importId, ...draft } = app
+  const { id, version, createdAt, updatedAt, ...draft } = app
   draft.activities = app.activities.some((a) => item.id === a.id)
     ? app.activities.map((a) => (item.id === a.id ? item : a))
     : [...app.activities, item]

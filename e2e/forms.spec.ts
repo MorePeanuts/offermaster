@@ -67,28 +67,6 @@ test('时间窗口切换仅日期后仍保留本地起止日期', async ({ page 
   })
 })
 
-test('文件选择只预览，手动映射阶段并确认后写入申请', async ({ page }) => {
-  await page.getByRole('button', { name: '导入', exact: true }).click()
-  const dialog = page.getByRole('dialog')
-  const chooser = page.waitForEvent('filechooser')
-  await dialog.getByText('选择 UTF-8 CSV 文件').click()
-  await (
-    await chooser
-  ).setFiles({
-    name: 'sample.csv',
-    mimeType: 'text/csv',
-    buffer: Buffer.from('公司,岗位,阶段\n临海科技,研发,特别环节'),
-  })
-  await expect(dialog.getByText('核对字段映射')).toBeVisible()
-  expect(await apps(page)).toHaveLength(1)
-  await choose(page, '阶段「特别环节」', '面试 / 沟通')
-  await dialog.getByText('确认导入 1 条').click()
-  await expect(dialog).toBeHidden()
-  expect(await apps(page)).toContainEqual(
-    expect.objectContaining({ company: '临海科技', stage: '面试 / 沟通' }),
-  )
-})
-
 test('选择已有计划、输入自定义环节，再批量设置跟进日期', async ({ page }) => {
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   await button('新增申请').click()

@@ -37,7 +37,7 @@ export interface Draft {
   type: JobType
   plan: string
   stage: Stage
-  step: string // display name of the primary step, also accepted from legacy imports
+  step: string // display name of the primary step
   steps: Step[]
   status: 'active' | 'paused' | 'closed'
   result: string
@@ -56,7 +56,6 @@ export interface Application extends Draft {
   version: number
   createdAt: string
   updatedAt: string
-  importId?: string
 }
 export const emptyDraft = (): Draft => ({
   company: '',

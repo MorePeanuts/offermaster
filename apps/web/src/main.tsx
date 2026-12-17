@@ -19,7 +19,6 @@ import {
   Bell,
   CalendarDays,
   Columns3,
-  FileInput,
   LayoutDashboard,
   Plus,
   Search,
@@ -34,7 +33,6 @@ import { Brand, Account, Settings } from './Account'
 import { Applications } from './applications'
 import { filterApps, initialFilter } from './applications/logic'
 import { ActivityEditor, Schedule } from './schedule'
-import { Transfer, exportCsv } from './Transfer'
 import './shell.css'
 
 const pages = [
@@ -82,7 +80,7 @@ function Shell({ data }: { data: Workspace }) {
   const [page, setPage] = useState<Page>('apps')
   const [view, setView] = useState<'board' | 'table'>('board')
   const [action, setAction] = useState<BoardAction | null>(null)
-  const [overlay, setOverlay] = useState<'import' | 'inbox' | 'search'>()
+  const [overlay, setOverlay] = useState<'inbox' | 'search'>()
   const [editor, setEditor] = useState<Pick<EditorProps, 'app' | 'activity' | 'date'>>()
   const [query, setQuery] = useState('')
   const [feedback, messageHolder] = message.useMessage({ maxCount: 1 })
@@ -176,15 +174,6 @@ function Shell({ data }: { data: Workspace }) {
             <span>搜索全部申请</span>
             <kbd>⌘ K</kbd>
           </Button>
-          <Tooltip title="从表格导入">
-            <Button
-              type="text"
-              className="header-icon"
-              aria-label="从表格导入"
-              icon={<FileInput size={18} />}
-              onClick={() => setOverlay('import')}
-            />
-          </Tooltip>
           <Tooltip title="通知中心">
             <Button
               type="text"
@@ -223,8 +212,6 @@ function Shell({ data }: { data: Workspace }) {
             action={action}
             clearAction={() => setAction(null)}
             remove={actions.remove}
-            openImport={() => setOverlay('import')}
-            exportCsv={exportCsv}
             batch={actions.batch}
           />
         ) : page === 'settings' ? (
@@ -233,16 +220,6 @@ function Shell({ data }: { data: Workspace }) {
           <Schedule {...shared} view={page} newApp={create} />
         )}
       </main>
-      {overlay === 'import' && (
-        <Transfer
-          apps={apps}
-          timezone={user.timezone}
-          close={() => setOverlay(undefined)}
-          apply={actions.apply}
-          undo={actions.undo}
-          notify={notify}
-        />
-      )}
       {overlay === 'search' && (
         <Modal
           centered

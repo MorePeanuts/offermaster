@@ -22,10 +22,8 @@ import {
   deleteSchema,
   draftSchema,
   editSchema,
-  importSchema,
   readSchema,
   settingsSchema,
-  undoImportSchema,
   verifySchema,
   type Application,
   type HistoryItem,
@@ -44,8 +42,6 @@ const inputs = {
   Progress: progressSchema,
   Batch: batchSchema,
   Delete: deleteSchema,
-  Import: importSchema,
-  UndoImport: undoImportSchema,
   Read: readSchema,
 }
 
@@ -54,7 +50,6 @@ const application = draftSchema.safeExtend({
   version: z.int().positive(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
-  importId: z.uuid().optional(),
 }) satisfies z.ZodType<Application>
 const history = z.object({
   id: z.uuid(),
@@ -94,8 +89,6 @@ const outputs = {
   Workspace: workspace,
   Application: application,
   History: z.array(history),
-  ImportResult: z.object({ importId: z.uuid() }),
-  UndoResult: z.object({ deleted: z.int(), skipped: z.int() }),
 }
 
 const registry = z.registry<{ id: string }>()

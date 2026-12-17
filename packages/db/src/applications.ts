@@ -97,12 +97,11 @@ export function readDraft(row: StoredApplication): Draft {
   })
 }
 
-export function createApplication(ownerId: string, draft: Draft, importId?: string) {
+export function createApplication(ownerId: string, draft: Draft) {
   const { activities, steps, ...fields } = draft
   return {
     ...fields,
     ownerId,
-    importId,
     ...(steps.length ? { steps: { createMany: { data: steps.map(stepData) } } } : {}),
     ...(activities.length
       ? { activities: { createMany: { data: activities.map(activityData) } } }

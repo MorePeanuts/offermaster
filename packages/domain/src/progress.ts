@@ -116,7 +116,7 @@ export function planProgress(app: Application, input: Progress, now: string) {
   requireValid(d.kind === 'only' || app.status !== 'closed', '请先恢复申请')
   requireValid(d.kind !== 'only' || item, '请选择待完成日程')
   requireValid(d.kind === 'only' || !item?.stepId || item.stepId === stepId, '日程与环节不匹配')
-  const { id, version, createdAt, updatedAt, importId, ...base } = app
+  const { id, version, createdAt, updatedAt, ...base } = app
   let draft: Draft = {
     ...base,
     activities: app.activities.map((a) =>

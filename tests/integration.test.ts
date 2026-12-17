@@ -190,16 +190,13 @@ describe.skipIf(!url)('HTTP + PostgreSQL + durable reminders', () => {
     expect((await fetch(base + '/logout', { method: 'POST', body: '{}' })).status).toBe(415)
   })
 
-  it('serializes concurrent edits and preserves modified imports when undoing', async () => {
+  it('rolls back stale batches and serializes concurrent edits', async () => {
     const request = browser()
-    await request('/register', { email: 'csv@example.test', password: 'local-password' })
-    await request('/import', { items: [job(), job('')] }, 400)
+    await request('/register', { email: 'concurrency@example.test', password: 'local-password' })
+    await request('/apps', job(''), 400)
     expect((await request<Workspace>('/workspace')).apps).toHaveLength(0)
-    const { importId } = await request<{ importId: string }>(
-      '/import',
-      { items: [job(), job('星屿')] },
-      200,
-    )
+    await request('/apps', job(), 200)
+    await request('/apps', job('星屿'), 200)
     const [first, second] = (await request<Workspace>('/workspace')).apps.sort((a, b) =>
       a.id.localeCompare(b.id),
     )
@@ -223,8 +220,6 @@ describe.skipIf(!url)('HTTP + PostgreSQL + durable reminders', () => {
       { version: 2, snapshot: { company: '编辑' } },
       { version: 1, snapshot: { company: first.company } },
     ])
-    expect(await request('/undo-import', { importId }, 200)).toEqual({ deleted: 1, skipped: 1 })
-    expect((await request<Workspace>('/workspace')).apps.map((a) => a.id)).toEqual([first.id])
   })
 
   it('keeps calendar dates distinct from UTC instants and preserves reminder identity on reorder', async () => {

@@ -2,16 +2,7 @@ import { nextAction } from '@offermaster/domain'
 import { Button, Empty, Input, Segmented, Select, Tag } from 'antd'
 import { options } from '../controls'
 import { useEffect, useState } from 'react'
-import {
-  ArrowDownToLine,
-  ArrowUpFromLine,
-  Columns3,
-  Plus,
-  Search,
-  SlidersHorizontal,
-  Table2,
-  X,
-} from 'lucide-react'
+import { Columns3, Plus, Search, SlidersHorizontal, Table2, X } from 'lucide-react'
 import {
   stages,
   types,
@@ -93,24 +84,8 @@ export function Applications(props: BoardProps) {
   return (
     <section className="om-apps">
       <header className="om-head">
-        <div className="om-inline">
-          <h1>求职申请</h1>
-          <Tag variant="filled">{filtered.length}</Tag>
-        </div>
-        <div className="om-inline">
-          <Button onClick={props.openImport}>
-            <ArrowUpFromLine size={15} />
-            导入
-          </Button>
-          <Button
-            onClick={() => props.exportCsv(filtered)}
-            disabled={!filtered.length}
-            title="导出当前筛选结果"
-          >
-            <ArrowDownToLine size={15} />
-            导出
-          </Button>
-        </div>
+        <h1>求职申请</h1>
+        <Tag variant="filled">{filtered.length}</Tag>
       </header>
 
       <div className="om-tools">
@@ -207,13 +182,10 @@ export function Applications(props: BoardProps) {
             <strong>从第一份申请开始</strong>
             <p>只填公司或项目名就能建卡，后续随时补充岗位、面试与提醒。</p>
           </div>
-          <div className="om-inline">
-            <Button type="primary" onClick={() => add()}>
-              <Plus size={16} />
-              新建申请
-            </Button>
-            <Button onClick={props.openImport}>从表格粘贴</Button>
-          </div>
+          <Button type="primary" onClick={() => add()}>
+            <Plus size={16} />
+            新建申请
+          </Button>
         </div>
       )}
       {view === 'board' ? (
