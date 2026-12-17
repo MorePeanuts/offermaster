@@ -22,8 +22,9 @@ export {
 
 export function activityText(a: Activity, zone: string): string {
   const date = DateTime.fromMillis(targetMs(a), { zone: a.dateOnly ? a.timezone : zone })
-  const suffix =
-    a.kind === 'window' && a.duration
+  const suffix = a.reservedAt
+    ? ' 预留作答'
+    : a.kind === 'window' && a.duration
       ? ' 最晚开始'
       : a.kind === 'deadline' || a.kind === 'window'
         ? ' 截止'

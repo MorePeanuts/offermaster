@@ -49,6 +49,7 @@ const application = draftSchema.safeExtend({
   id: z.uuid(),
   version: z.int().positive(),
   createdAt: z.iso.datetime(),
+  progressAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 }) satisfies z.ZodType<Application>
 const history = z.object({

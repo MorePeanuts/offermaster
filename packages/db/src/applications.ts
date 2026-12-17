@@ -21,6 +21,7 @@ function activityData(activity: Activity, position: number) {
   return {
     ...fields,
     stepId: fields.stepId ?? null,
+    reservedAt: fields.reservedAt ? new Date(fields.reservedAt) : null,
     duration: fields.duration ?? null,
     remindOnOpen: fields.remindOnOpen ?? null,
     position,
@@ -40,6 +41,7 @@ export function readActivity(row: StoredActivity): Activity {
     dateOnly: !!row.startsOn,
     start: row.startsOn ? day(row.startsOn) : row.startsAt?.toISOString(),
     end,
+    reservedAt: row.reservedAt?.toISOString(),
     duration: row.duration ?? undefined,
     remindOnOpen: row.remindOnOpen ?? undefined,
   })

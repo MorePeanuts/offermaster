@@ -34,6 +34,7 @@ function serialize(row: ApplicationRow, draft: Draft): Application {
   return {
     ...draft,
     id: row.id,
+    progressAt: row.progressAt.toISOString(),
     version: row.version,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -205,10 +206,28 @@ export class ApplicationsService {
       label = input.label
     }
     const { activities, steps, ...fields } = draft
+    // Notes, labels and reminder edits do not restart the waiting period.
+    const primary = steps.find((s) => s.primary)
+    const old = before.steps.find((s) => s.primary)
+    const progressed =
+      draft.stage !== before.stage ||
+      primary?.id !== old?.id ||
+      primary?.status !== old?.status ||
+      activities.some(
+        (a) =>
+          a.status === 'done' &&
+          a.stepId === primary?.id &&
+          !before.activities.some((b) => b.id === a.id && b.status === 'done'),
+      )
     // Compare-and-swap inside the UPDATE, so an edit racing this read cannot be overwritten.
     const [updated] = await tx.application.updateManyAndReturn({
       where: { ownerId, id, version: input.version },
-      data: { ...fields, version: { increment: 1 }, updatedAt: now },
+      data: {
+        ...fields,
+        progressAt: progressed ? now : previous.progressAt,
+        version: { increment: 1 },
+        updatedAt: now,
+      },
     })
     if (!updated) throw stale()
     await syncSteps(tx, ownerId, id, before.steps, steps)

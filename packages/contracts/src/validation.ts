@@ -33,6 +33,7 @@ export const activitySchema: z.ZodType<Activity> = z
     end: z.string().max(40).optional(),
     dateOnly: z.boolean(),
     timezone,
+    reservedAt: z.iso.datetime().optional(),
     duration: z.int().min(1).max(10080).optional(),
     reminders: z.array(z.int().min(0).max(10080)).max(10),
     remindOnOpen: z.boolean().optional(),
@@ -47,6 +48,15 @@ export const activitySchema: z.ZodType<Activity> = z
     if ((item.dateOnly || item.kind !== 'window') && item.duration !== undefined) return false
     if (item.kind !== 'window' && item.remindOnOpen !== undefined) return false
     if (item.kind !== 'window' && (item.kind !== 'event' || item.dateOnly) && item.end) return false
+    if (item.reservedAt) {
+      if (!item.duration || !item.end) return false
+      const reserved = Date.parse(item.reservedAt)
+      if (
+        reserved < Date.parse(item.start) ||
+        reserved + item.duration * 60000 > Date.parse(item.end)
+      )
+        return false
+    }
     if (item.end === undefined) return true
     if (!syntax.safeParse(item.end).success) return false
     const elapsed = DateTime.fromISO(item.end).diff(DateTime.fromISO(item.start), 'minutes').minutes

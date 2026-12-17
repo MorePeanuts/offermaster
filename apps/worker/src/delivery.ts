@@ -28,7 +28,7 @@ export function reminderText(
 ) {
   const what = {
     event: '开始',
-    window: activity.duration ? '最晚开始' : '窗口截止',
+    window: activity.reservedAt ? '预留作答开始' : activity.duration ? '最晚开始' : '窗口截止',
     deadline: '截止',
     followup: '跟进',
   }[activity.kind]

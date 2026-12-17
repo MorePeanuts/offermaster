@@ -24,6 +24,7 @@ export interface Activity {
   end?: string // exclusive for event, required for window, same format
   dateOnly: boolean
   timezone: string // IANA
+  reservedAt?: string // Confirmed start inside a timed window, in UTC
   duration?: number // minutes, subtract from window end for latest start if defined
   reminders: number[] // minutes before target, 0 at target
   remindOnOpen?: boolean // window
@@ -53,6 +54,7 @@ export interface Draft {
 }
 export interface Application extends Draft {
   id: string
+  progressAt?: string
   version: number
   createdAt: string
   updatedAt: string

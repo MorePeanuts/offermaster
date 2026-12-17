@@ -9,6 +9,7 @@ export const progressSchema = z.object({
   editedActivity: activitySchema.optional(),
   cancelFollowUps: z.array(id).max(100).optional(),
   stepId: id.optional(),
+  reviewNote: z.string().trim().max(10000).optional(),
   resetWaiting: z.boolean().optional(),
   decision: z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('only') }),
@@ -24,10 +25,23 @@ export const progressSchema = z.object({
       name: z.string().trim().min(1).max(200),
       appointment: activitySchema.optional(),
     }),
-    z.object({ kind: z.literal('offer'), id }),
+    z.object({ kind: z.literal('submit'), id, followUp: activitySchema.optional() }),
+    z.object({
+      kind: z.literal('assessment'),
+      id,
+      name: z.string().trim().min(1).max(200),
+      appointment: activitySchema.optional(),
+    }),
+    z.object({ kind: z.literal('offer'), id, deadline: activitySchema.optional() }),
+    z.object({
+      kind: z.literal('negotiate'),
+      id,
+      name: z.enum(['协商待遇', '延期决定']),
+      deadline: activitySchema.optional(),
+    }),
     z.object({
       kind: z.literal('close'),
-      result: z.enum(['未通过', '主动退出']),
+      result: z.enum(['未通过', '主动退出', '接受 Offer', '拒绝 Offer']),
       cancel: z.array(id).max(100),
     }),
   ]),

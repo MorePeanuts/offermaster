@@ -63,7 +63,7 @@ export function removeStep(
   }
 }
 
-// Text-only imports and the quick editor start a new round without overwriting prior rounds.
+// Changes in the quick editor start a new round without overwriting prior rounds.
 export function withNamedStep(draft: Draft, now: string, id: string): Draft {
   const name = draft.step.trim()
   if (primaryStep(draft)) return draft
@@ -110,13 +110,13 @@ export function planProgress(app: Application, input: Progress, now: string) {
         input.editedActivity.status === 'done'),
     '只能同步编辑本次完成的日程',
   )
-  const step = app.steps.find((s) => s.id === stepId)
+  let step = app.steps.find((s) => s.id === stepId)
   requireValid(!activityId || original?.status === 'pending', '只能完成该申请下的待处理日程')
   requireValid(!stepId || step, '关联环节不存在')
   requireValid(d.kind === 'only' || app.status !== 'closed', '请先恢复申请')
   requireValid(d.kind !== 'only' || item, '请选择待完成日程')
   requireValid(d.kind === 'only' || !item?.stepId || item.stepId === stepId, '日程与环节不匹配')
-  const { id, version, createdAt, updatedAt, ...base } = app
+  const { id, version, createdAt, updatedAt, progressAt, ...base } = app
   let draft: Draft = {
     ...base,
     activities: app.activities.map((a) =>
@@ -127,26 +127,34 @@ export function planProgress(app: Application, input: Progress, now: string) {
   }
   const changes: string[] = item ? ['完成日程「' + item.title + '」'] : []
   if (input.editedActivity) changes.unshift('保存日程编辑')
+  if (input.reviewNote) {
+    requireValid(step && d.kind !== 'only', '请选择复盘对应的环节')
+    step = { ...step, note: [step.note, input.reviewNote].filter(Boolean).join('\n') }
+    draft = putStep(draft, step)
+    changes.push('追加环节复盘')
+  }
   if (input.cancelFollowUps?.length) {
     const cancel = new Set(input.cancelFollowUps)
     requireValid(
-      step &&
-        (d.kind === 'interview' || d.kind === 'offer') &&
+      (d.kind === 'interview' ||
+        d.kind === 'assessment' ||
+        d.kind === 'offer' ||
+        d.kind === 'negotiate') &&
         [...cancel].every((key) =>
           draft.activities.some(
             (a) =>
               a.id === key &&
-              a.stepId === step.id &&
+              (d.kind === 'offer' || d.kind === 'negotiate' || a.stepId === step?.id) &&
               a.kind === 'followup' &&
               a.status === 'pending',
           ),
         ),
-      '只能取消当前环节待处理的跟进提醒',
+      '只能取消本次推进涉及的待处理跟进',
     )
     draft.activities = draft.activities.map((a) =>
       cancel.has(a.id) ? { ...a, status: 'cancelled' } : a,
     )
-    changes.push('取消该环节的 ' + cancel.size + ' 项跟进')
+    changes.push('取消 ' + cancel.size + ' 项跟进')
   }
   if (input.resetWaiting && d.kind !== 'only' && draft.waiting) {
     draft.waiting = ''
@@ -192,12 +200,28 @@ export function planProgress(app: Application, input: Progress, now: string) {
   switch (d.kind) {
     case 'only':
       break
+    case 'submit':
+      if (step?.stage === '意向') mark('done')
+      start(d.id, '简历筛选', '已提交', 'waiting')
+      if (d.followUp) schedule(d.followUp, 'followup', d.id)
+      break
+    case 'assessment':
+      if (step?.stage === '已提交') mark('passed')
+      start(d.id, d.name, '测评 / 材料')
+      if (d.appointment) {
+        requireValid(
+          ['event', 'window', 'deadline'].includes(d.appointment.kind),
+          '请选择有效的测评时间',
+        )
+        schedule(d.appointment, d.appointment.kind, d.id)
+      }
+      break
     case 'wait': {
       let target = stepId
       if (step) mark('waiting')
       else {
-        requireValid(item && d.newId, '请选择等待结果的环节')
-        start(d.newId, item.title, app.stage, 'waiting')
+        requireValid(d.newId && (item || app.stage === '已提交'), '请选择等待结果的环节')
+        start(d.newId, item?.title ?? '简历筛选', app.stage, 'waiting')
         target = d.newId
         draft.activities = draft.activities.map((a) =>
           a.id === activityId ? { ...a, stepId: target } : a,
@@ -215,8 +239,11 @@ export function planProgress(app: Application, input: Progress, now: string) {
       if (d.appointment) schedule(d.appointment, 'event', d.id)
       break
     case 'offer':
-      mark('passed')
-      start(d.id, '确认录用意向', '录用 / 决策')
+    case 'negotiate':
+      if (d.kind === 'negotiate') requireValid(app.stage === '录用 / 决策', '请先记录录用意向')
+      mark(d.kind === 'offer' ? 'passed' : 'done')
+      start(d.id, d.kind === 'offer' ? '确认录用意向' : d.name, '录用 / 决策')
+      if (d.deadline) schedule(d.deadline, 'deadline', d.id)
       break
     case 'close':
       requireValid(
@@ -225,7 +252,7 @@ export function planProgress(app: Application, input: Progress, now: string) {
         ),
         '只能取消其他待处理日程',
       )
-      mark(d.result === '未通过' ? 'failed' : 'cancelled')
+      mark(d.result === '未通过' ? 'failed' : d.result === '接受 Offer' ? 'done' : 'cancelled')
       draft = closeDraft(draft, d.result, new Set(d.cancel))
       changes.push('结束申请 · ' + d.result + '，取消 ' + new Set(d.cancel).size + ' 项日程')
       break
@@ -242,10 +269,22 @@ function awaiting(stage: Draft['stage']) {
 }
 
 // waiting is an explicit override. Never persist a derived label as user input.
-export function nextAction(app: Draft & { updatedAt?: string }, now: number): string {
+export function nextAction(
+  app: Draft & { updatedAt?: string; progressAt?: string },
+  now: number,
+): string {
   if (app.status === 'closed') return ''
   if (app.waiting.trim()) return app.waiting
   const step = primaryStep(app)
+  if (
+    app.status === 'active' &&
+    app.stage === '录用 / 决策' &&
+    (!step || step.status === 'active')
+  ) {
+    if (step?.name === '协商待遇') return '待协商待遇'
+    if (step?.name === '延期决定') return '待回复录用意向'
+    return '待确认录用意向'
+  }
   const next = upcoming(app)[0]
   if (next) {
     const linked = app.steps.find((s) => s.id === next.stepId)
@@ -276,9 +315,10 @@ export function nextAction(app: Draft & { updatedAt?: string }, now: number): st
     app.stage === '已提交'
   ) {
     const since =
-      completedSession && step?.status === 'active'
+      app.progressAt ??
+      (completedSession && step?.status === 'active'
         ? app.updatedAt
-        : (step?.updatedAt ?? app.updatedAt)
+        : (step?.updatedAt ?? app.updatedAt))
     if (since && now - Date.parse(since) >= 7 * 86400000) return '建议跟进'
     return awaiting(app.stage)
   }

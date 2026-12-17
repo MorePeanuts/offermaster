@@ -311,6 +311,7 @@ export interface components {
             cancelFollowUps?: string[];
             /** Format: uuid */
             stepId?: string;
+            reviewNote?: string;
             resetWaiting?: boolean;
             decision: {
                 /** @constant */
@@ -334,14 +335,36 @@ export interface components {
                 appointment?: components["schemas"]["Activity"];
             } | {
                 /** @constant */
+                kind: "submit";
+                /** Format: uuid */
+                id: string;
+                followUp?: components["schemas"]["Activity"];
+            } | {
+                /** @constant */
+                kind: "assessment";
+                /** Format: uuid */
+                id: string;
+                name: string;
+                appointment?: components["schemas"]["Activity"];
+            } | {
+                /** @constant */
                 kind: "offer";
                 /** Format: uuid */
                 id: string;
+                deadline?: components["schemas"]["Activity"];
+            } | {
+                /** @constant */
+                kind: "negotiate";
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                name: "协商待遇" | "延期决定";
+                deadline?: components["schemas"]["Activity"];
             } | {
                 /** @constant */
                 kind: "close";
                 /** @enum {string} */
-                result: "未通过" | "主动退出";
+                result: "未通过" | "主动退出" | "接受 Offer" | "拒绝 Offer";
                 cancel: string[];
             };
         };
@@ -408,6 +431,8 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
+            progressAt: string;
+            /** Format: date-time */
             updatedAt: string;
         };
         History: components["schemas"]["HistoryItem"][];
@@ -440,6 +465,8 @@ export interface components {
             end?: string;
             dateOnly: boolean;
             timezone: string;
+            /** Format: date-time */
+            reservedAt?: string;
             duration?: number;
             reminders: number[];
             remindOnOpen?: boolean;

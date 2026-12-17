@@ -140,6 +140,76 @@ describe('环节与确认推进', () => {
     expect(closed.steps[0].status).toBe('failed')
     expect(nextAction(closed, ms)).toBe('')
   })
+  it('录用优先于并行笔试的跟进，只取消已确认的跟进，复盘留在本轮', () => {
+    const follow = {
+      ...meeting,
+      id: id(),
+      stepId: extra.id,
+      kind: 'followup' as const,
+      start: '2026-12-22T10:00:00Z',
+    }
+    const source = {
+      ...app,
+      ...putStep(app, { ...extra, status: 'waiting' }),
+      activities: [meeting, follow],
+    }
+    const decision = {
+      kind: 'offer' as const,
+      id: id(),
+      deadline: {
+        ...meeting,
+        id: id(),
+        stepId: undefined,
+        kind: 'deadline' as const,
+        title: '答复 Offer',
+      },
+    }
+    const kept = plan(decision, source)
+    expect(nextAction(kept, ms)).toBe('待确认录用意向')
+    expect(kept.activities[1].status).toBe('pending')
+    expect(kept.activities[2].stepId).toBe(decision.id)
+    const changed = planProgress(
+      source,
+      { ...base, decision, reviewNote: '需要准备案例', cancelFollowUps: [follow.id] },
+      now,
+    ).draft
+    expect(changed.steps[0].note).toBe('需要准备案例')
+    expect(changed.activities[1].status).toBe('cancelled')
+    expect(source.activities[1].status).toBe('pending')
+  })
+  it('从意向投递后进入测评，普通编辑不重置等待时间', () => {
+    const original = { ...app, ...emptyDraft(), company: '夏木' }
+    const submitted = planProgress(
+      original,
+      { version: 1, decision: { kind: 'submit', id: current } },
+      now,
+    ).draft
+    expect(submitted.stage).toBe('已提交')
+    expect(
+      nextAction(
+        { ...submitted, progressAt: now, updatedAt: '2026-12-25T00:00:00Z' },
+        ms + 8 * 86400000,
+      ),
+    ).toBe('建议跟进')
+    const next = id()
+    const result = planProgress(
+      { ...original, ...submitted },
+      {
+        version: 1,
+        stepId: current,
+        decision: {
+          kind: 'assessment',
+          id: next,
+          name: '在线笔试',
+          appointment: { ...meeting, stepId: undefined },
+        },
+      },
+      now,
+    ).draft
+    expect(result.stage).toBe('测评 / 材料')
+    expect(result.activities[0].stepId).toBe(next)
+    expect(result.steps[0].status).toBe('passed')
+  })
   it('拒绝无效关联、重复操作和过期确认', () => {
     expect(() =>
       planProgress(app, { ...base, version: 2, decision: { kind: 'only' } }, now),

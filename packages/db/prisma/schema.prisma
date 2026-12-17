@@ -57,6 +57,7 @@ model Application {
   extra      Json
   steps      Step[]
   activities Activity[]
+  progressAt DateTime   @default(now()) @map("progress_at") @db.Timestamptz
   createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz
   updatedAt  DateTime   @default(now()) @map("updated_at") @db.Timestamptz
   owner      User       @relation(fields: [ownerId], references: [id], onDelete: Cascade, onUpdate: NoAction)
@@ -136,6 +137,7 @@ model Activity {
   startsOn     DateTime?   @map("starts_on") @db.Date
   endsOn       DateTime?   @map("ends_on") @db.Date
   timezone     String
+  reservedAt   DateTime?   @map("reserved_at") @db.Timestamptz
   duration     Int?
   reminders    Int[]
   remindOnOpen Boolean?    @map("remind_on_open")

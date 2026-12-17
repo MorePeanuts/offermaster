@@ -190,6 +190,56 @@ describe.skipIf(!url)('HTTP + PostgreSQL + durable reminders', () => {
     expect((await fetch(base + '/logout', { method: 'POST', body: '{}' })).status).toBe(415)
   })
 
+  it('preserves waiting time across notes and schedules a confirmed window reservation', async () => {
+    const request = browser()
+    await request('/register', { email: 'window@example.test', password: 'local-password' })
+    const created = await request<Application>('/apps', job(), 200)
+    const link = '/apps/' + created.id
+    const submitted = await request<Application>(
+      link + '/progress',
+      { version: 1, decision: { kind: 'submit', id: randomUUID() } },
+      200,
+    )
+    const edited = await request<Application>(
+      link,
+      { version: 2, label: '备注', draft: { ...submitted, notes: '补充说明' } },
+      200,
+      'PUT',
+    )
+    expect(edited.progressAt).toBe(submitted.progressAt)
+    const reservedAt = '2035-01-01T06:30:00.000Z'
+    const appointment = {
+      id: randomUUID(),
+      kind: 'window',
+      title: '笔试',
+      start: '2035-01-01T01:00:00Z',
+      end: '2035-01-01T10:00:00Z',
+      duration: 90,
+      reservedAt,
+      timezone: 'Asia/Shanghai',
+      dateOnly: false,
+      reminders: [10],
+      note: '',
+      url: '',
+      status: 'pending',
+    }
+    const decision = { kind: 'assessment', id: randomUUID(), name: '笔试', appointment }
+    await request(
+      link + '/progress',
+      {
+        version: 3,
+        decision: { ...decision, appointment: { ...appointment, reservedAt: appointment.end } },
+      },
+      400,
+    )
+    await request(link + '/progress', { version: 3, stepId: submitted.steps[0].id, decision }, 200)
+    const [app] = (await request<Workspace>('/workspace')).apps
+    expect(app.activities[0]).toMatchObject({ reservedAt, stepId: decision.id })
+    const reminder = await pool.reminder.findFirstOrThrow({
+      where: { activityId: appointment.id, status: 'pending' },
+    })
+    expect(reminder.dueAt.getTime()).toBe(Date.parse(reservedAt) - 600000)
+  })
   it('rolls back stale batches and serializes concurrent edits', async () => {
     const request = browser()
     await request('/register', { email: 'concurrency@example.test', password: 'local-password' })
