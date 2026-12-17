@@ -188,3 +188,35 @@ describe('日历导出', () => {
     expect(file).toContain('TRANSP:TRANSPARENT')
   })
 })
+
+describe('工作台行动提示', () => {
+  it('区分无日程的申请、旧跟进、冲突与临近截止，忽略已暂停或结束的等待项', async () => {
+    const { attentionItems } = await import('./attention')
+    const now = DateTime.fromISO(stamp('09:00'), { zone })
+    const idle: Application = { ...records(), stage: '已提交', progressAt: '2026-11-01T01:00:00Z' }
+    const unscheduled = records()
+    const timed = records(
+      event({ end: stamp('18:00') }),
+      event({ start: stamp('17:30'), end: stamp('18:30') }),
+      event({ kind: 'deadline' }),
+    )
+    const apps: Application[] = [
+      idle,
+      unscheduled,
+      timed,
+      { ...idle, status: 'paused' },
+      { ...idle, status: 'closed' },
+    ]
+    const entries = entriesOf(apps)
+    const groups = attentionItems({
+      apps,
+      entries,
+      conflicts: conflictChecker(entries, zone, now.toMillis()),
+      now,
+    })
+    expect(groups.idle).toEqual([idle])
+    expect(groups.unscheduled).toEqual([unscheduled])
+    expect(groups.collisions).toHaveLength(2)
+    expect(groups.deadlines).toHaveLength(1)
+  })
+})

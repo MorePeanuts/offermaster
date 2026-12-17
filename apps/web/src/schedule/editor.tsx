@@ -5,17 +5,30 @@ import { Alert, Button, Modal, Select } from 'antd'
 import { CalendarPlus, Check, ExternalLink } from 'lucide-react'
 import type { Activity } from '@offermaster/contracts'
 import type { EditorProps } from '../props'
-import { buildActivity, formValues, type FormState } from './form'
+import { buildActivity, defaultReminders, formValues, type FormState } from './form'
 import { conflictChecker, entriesOf, replaceActivity } from './logic'
 import { downloadEvent } from './ical'
 import { ActivityFields, readActivityFields } from './ActivityFields'
 
 export function ActivityEditor(props: EditorProps) {
   const { app, activity, date, user, save, close } = props
-  const [form, setForm] = useState<FormState>(() => ({
-    ...formValues(user.timezone, activity, date),
-    stepId: activity ? activity.stepId : primaryStep(app)?.id,
-  }))
+  const [form, setForm] = useState<FormState>(() => {
+    const draft = formValues(user.timezone, activity, date)
+    if (activity) return draft
+    const kind = props.suggestedKind ?? draft.kind
+    return {
+      ...draft,
+      stepId: primaryStep(app)?.id,
+      kind,
+      reminders: defaultReminders[kind],
+      title: props.suggestedKind
+        ? (kind === 'deadline'
+            ? '答复录用意向'
+            : app.step || (kind === 'window' ? '在线测评' : '面试')
+          ).slice(0, 200)
+        : '',
+    }
+  })
   const [completing, setCompleting] = useState<Activity>()
   const [owner, setOwner] = useState(app.id)
   const [busy, setBusy] = useState(false)

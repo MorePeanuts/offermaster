@@ -11,7 +11,12 @@ export interface CommonProps {
   apps: Application[]
   save: (draft: Draft, app?: Application, label?: string) => Promise<Application>
   openApp: (app: Application) => void
-  editActivity: (app: Application, activity?: Activity, date?: string) => void
+  editActivity: (
+    app: Application,
+    activity?: Activity,
+    date?: string,
+    suggestedKind?: Activity['kind'],
+  ) => void
   notify: (message: string) => void
 }
 export type BoardAction = { kind: 'new' } | { kind: 'detail'; id: string }
@@ -31,5 +36,6 @@ export interface EditorProps extends CommonProps {
   app: Application
   activity?: Activity
   date?: string
+  suggestedKind?: Activity['kind']
   close: () => void
 }

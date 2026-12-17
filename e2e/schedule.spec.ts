@@ -71,3 +71,26 @@ test('从日历安排二面，改期后只保留一场，工作台完成状态�
   await expect(button('数据分析二面')).toBeVisible()
   expect((await workspace()).apps[0].activities[0].status).toBe('done')
 })
+
+test('待补时间能直接补录对应申请，日历优先显示待参加的面试', async ({ page }) => {
+  const request = page.request
+  await request.post('/api/register', {
+    data: { email: crypto.randomUUID() + '@example.test', password: 'checking-password' },
+  })
+  const app = await request.post('/api/apps', {
+    data: { ...emptyDraft(), company: '海柏', stage: '面试 / 沟通', step: '业务面' },
+  })
+  expect(app.ok()).toBeTruthy()
+  await page.goto('/')
+  await page.getByRole('menuitem', { name: '工作台' }).click()
+  await page.getByRole('button', { name: /待补时间.*1/ }).click()
+  await page.getByText('补充日程').click()
+  await expect(page.getByLabel('日程名称')).toHaveValue('业务面')
+  const day = DateTime.now().setZone('Asia/Shanghai').toISODate()!
+  await fillPicker(page, '开始日期', day)
+  await fillPicker(page, '开始时间', '19:30')
+  await page.getByText('保存日程').click()
+  await expect(page.getByRole('button', { name: /待补时间.*0/ })).toBeVisible()
+  await page.getByRole('menuitem', { name: '日历' }).click()
+  await expect(page.locator('.sc-marker').first()).toContainText('19:30 海柏')
+})

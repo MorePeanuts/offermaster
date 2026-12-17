@@ -81,7 +81,8 @@ function Shell({ data }: { data: Workspace }) {
   const [view, setView] = useState<'board' | 'table' | 'list'>('board')
   const [action, setAction] = useState<BoardAction | null>(null)
   const [overlay, setOverlay] = useState<'inbox' | 'search'>()
-  const [editor, setEditor] = useState<Pick<EditorProps, 'app' | 'activity' | 'date'>>()
+  const [editor, setEditor] =
+    useState<Pick<EditorProps, 'app' | 'activity' | 'date' | 'suggestedKind'>>()
   const [query, setQuery] = useState('')
   const [feedback, messageHolder] = message.useMessage({ maxCount: 1 })
   const unread = notices.filter((n) => !n.read).length
@@ -129,7 +130,8 @@ function Shell({ data }: { data: Workspace }) {
     user,
     notify,
     openApp: (app) => open({ kind: 'detail', id: app.id }),
-    editActivity: (app, activity, date) => setEditor({ app, activity, date }),
+    editActivity: (app, activity, date, suggestedKind) =>
+      setEditor({ app, activity, date, suggestedKind }),
     save: actions.save,
   }
   const create = () => open({ kind: 'new' })

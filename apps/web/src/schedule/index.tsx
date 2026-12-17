@@ -1,3 +1,5 @@
+import { Attention } from './attention'
+import { fixedSession } from '@offermaster/domain'
 import { ProgressDialog } from '../applications/progress'
 import { Avatar, Button, Calendar, Card, Collapse, Empty, Segmented, Tag } from 'antd'
 import luxon from '@rc-component/picker/generate/luxon'
@@ -69,7 +71,10 @@ export function Schedule(props: ScheduleProps) {
   const now = DateTime.fromMillis(tick, { zone: user.timezone }).setLocale('zh-CN')
   const calendar = view === 'calendar'
   const entries = useMemo(() => entriesOf(apps), [apps])
-  const conflicts = useMemo(() => conflictChecker(entries, user.timezone), [entries, user.timezone])
+  const conflicts = useMemo(
+    () => conflictChecker(entries, user.timezone, tick),
+    [entries, user.timezone, tick],
+  )
   useEffect(() => {
     const timer = setInterval(() => setTick(Date.now()), 30000)
     return () => clearInterval(timer)
@@ -125,6 +130,7 @@ export function Schedule(props: ScheduleProps) {
               <Tag variant="filled" className={'sc-pill sc-' + item.kind}>
                 {kindLabels[item.kind]}
               </Tag>
+              {app.status === 'closed' && <Tag>申请已结束</Tag>}
               {!pending && <span className="sc-small">{statusLabels[item.status]}</span>}
             </div>
             <Button type="link" className="sc-link sc-org" onClick={() => openApp(app)}>
@@ -228,7 +234,10 @@ export function Schedule(props: ScheduleProps) {
       {calendar ? (
         <ScheduleCalendar {...context} day={day} select={setDay} />
       ) : (
-        <Dashboard {...context} />
+        <>
+          <Attention apps={apps} entries={entries} props={props} now={now} conflicts={conflicts} />
+          <Dashboard {...context} />
+        </>
       )}
     </section>
   )
@@ -282,7 +291,7 @@ function Dashboard({ entries, row, now }: Actions) {
       <div className="sc-dashboard">
         {(Object.keys(groups) as (keyof typeof groups)[]).map((key) => {
           const list = byDay.get(key) || []
-          if (!list.length && key !== 'today') return null
+          if (!list.length && (key !== 'today' || display.length > 0)) return null
           return (
             <ScheduleCard
               key={key}
@@ -334,7 +343,10 @@ function ScheduleCalendar({
     () =>
       entries
         .filter((e) => e.item.status !== 'cancelled')
-        .map((entry) => ({ entry, span: dateSpan(entry.item, zone) })),
+        .map((entry) => ({ entry, span: dateSpan(fixedSession(entry.item), zone) }))
+        .sort(
+          (a, b) => Number(a.entry.item.status === 'done') - Number(b.entry.item.status === 'done'),
+        ),
     [entries, zone],
   )
   const onDate = (d: string) =>
@@ -390,9 +402,21 @@ function ScheduleCalendar({
                     <span
                       key={keyOf(entry)}
                       className={'sc-marker sc-' + entry.item.kind}
+                      title={
+                        entry.app.company +
+                        ' · ' +
+                        entry.item.title +
+                        ' · ' +
+                        activityText(entry.item, zone)
+                      }
                       data-done={entry.item.status === 'done'}
                     >
-                      {entry.item.title}
+                      {!entry.item.dateOnly &&
+                        (entry.item.kind === 'event' || entry.item.reservedAt) &&
+                        DateTime.fromISO(entry.item.reservedAt ?? entry.item.start, {
+                          zone,
+                        }).toFormat('HH:mm') + ' '}
+                      {entry.app.company} · {entry.item.title}
                     </span>
                   ))}
                   {items.length > 2 && <small>+{items.length - 2}</small>}
