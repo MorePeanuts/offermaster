@@ -224,3 +224,30 @@ test('同岗重复提醒允许另投，搜索可区分且列表能打开对应�
   await page.locator('.om-list-row').first().click()
   await expect(panel).toContainText('上海')
 })
+
+test('概览区分已获录用和录用阶段，支持按渠道、岗位和筛选查看', async ({ page }) => {
+  for (const [i, result] of ['接受 Offer', ''].entries()) {
+    const response = await page.request.post('/api/apps', {
+      data: {
+        ...emptyDraft(),
+        company: '公司' + i,
+        role: '分析实习生',
+        channel: '学校宣讲',
+        stage: '录用 / 决策',
+        status: result ? 'closed' : 'active',
+        result,
+      },
+    })
+    expect(response.ok()).toBeTruthy()
+  }
+  await page.reload()
+  await page.getByRole('button', { name: '投递概览' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('学校宣讲')
+  await expect(dialog.locator('.om-totals strong')).toHaveText(['2', '0', '0', '1'])
+  await dialog.getByText('当前筛选').click()
+  await expect(dialog.locator('.om-totals strong')).toHaveText(['1', '0', '0', '0'])
+  await dialog.getByText('按岗位').click()
+  await expect(dialog).toContainText('分析实习生')
+  await page.screenshot({ path: test.info().outputPath('summary.png') })
+})

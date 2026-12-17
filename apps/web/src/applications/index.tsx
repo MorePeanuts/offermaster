@@ -22,6 +22,7 @@ import {
   type Filter,
 } from './logic'
 import { Lanes, NextAction } from './lanes'
+import { ApplicationSummary } from './summary'
 import { ApplicationTable } from './table'
 import { ApplicationPanel } from './panel'
 import { choices, SavedFilters } from './saved-filters'
@@ -95,6 +96,7 @@ export function Applications(props: BoardProps) {
       <header className="om-head">
         <h1>求职申请</h1>
         <Tag variant="filled">{filtered.length}</Tag>
+        {!!apps.length && <ApplicationSummary apps={apps} filtered={filtered} />}
       </header>
 
       <div className="om-tools">

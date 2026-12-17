@@ -742,3 +742,40 @@
     max-width: 100%;
   }
 }
+
+.om-head .om-stats {
+  margin-left: auto;
+}
+.om-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  padding-top: 12px;
+  max-height: calc(100dvh - 150px);
+  overflow: auto;
+}
+.om-overview .ant-segmented {
+  justify-self: start;
+}
+.om-totals {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.om-totals div {
+  padding: 12px;
+  border-radius: 10px;
+  background: #eff7f5;
+  color: var(--muted);
+  font-size: 13px;
+}
+.om-totals strong {
+  display: block;
+  color: var(--brand);
+  font-size: 22px;
+}
+@media (max-width: 540px) {
+  .om-totals {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

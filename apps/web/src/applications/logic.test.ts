@@ -3,6 +3,7 @@ import { emptyDraft, type Activity, type Application } from '@offermaster/contra
 import { validateFields } from './fields'
 import {
   byUrgency,
+  summarize,
   similarApplications,
   identifyingDetails,
   closeDraft,
@@ -176,4 +177,29 @@ describe('跨计划查询与输入校验', () => {
     expect(safeLink('javascript:foo()')).toBeNull()
     expect(safeLink('https://work.example.test@other.example.test')).toBeNull()
   })
+})
+
+it('概览按申请去重，跳级不计为测评，录用阶段不等于已获 Offer', () => {
+  const step = {
+    id: crypto.randomUUID(),
+    stage: '面试 / 沟通' as const,
+    primary: false,
+    status: 'passed' as const,
+    name: '初面',
+    note: '',
+    recordedAt: '',
+    updatedAt: '',
+  }
+  expect(
+    summarize([
+      application({}),
+      application({ stage: '录用 / 决策' }),
+      application({
+        stage: '录用 / 决策',
+        steps: [step, { ...step, id: crypto.randomUUID(), name: '复面' }],
+        status: 'closed',
+        result: '接受 Offer',
+      }),
+    ]),
+  ).toEqual({ sent: 2, interview: 1, exam: 0, offer: 1 })
 })

@@ -155,3 +155,18 @@ export const fieldLabels: Record<keyof Draft, string> = {
   extra: '补充信息',
   activities: '日程',
 }
+
+export function summarize(apps: Application[]) {
+  const totals = { sent: 0, exam: 0, interview: 0, offer: 0 }
+  for (const app of apps) {
+    const stages = new Set([app.stage, ...app.steps.map((s) => s.stage)])
+    const offer =
+      ['录用入职', '接受 Offer', '拒绝 Offer'].includes(app.result) ||
+      app.steps.some((s) => s.stage === '录用 / 决策' && s.name === '确认录用意向')
+    if (offer || stages.size > 1 || !stages.has('意向')) totals.sent++
+    if (stages.has('测评 / 材料')) totals.exam++
+    if (stages.has('面试 / 沟通')) totals.interview++
+    if (offer) totals.offer++
+  }
+  return totals
+}
