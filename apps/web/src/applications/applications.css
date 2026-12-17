@@ -575,6 +575,16 @@
   .om-lanes {
     grid-template-columns: 1fr;
   }
+  .om-lane.is-empty {
+    order: 1;
+    min-height: 0;
+  }
+  .om-lane.is-empty .om-empty-lane {
+    display: none;
+  }
+  .om-lane.is-empty .om-lane-head {
+    margin-bottom: 0;
+  }
   .om-lane {
     padding: 10px;
   }
@@ -697,4 +707,38 @@
 }
 .om-steps .om-info {
   min-width: 80px;
+}
+
+.om-list {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.om-list .om-list-row {
+  display: flex;
+  height: auto;
+  text-align: left;
+  white-space: normal;
+  justify-content: space-between;
+  padding: 12px 16px;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.om-list-row small {
+  display: block;
+  margin-top: 3px;
+}
+@container applications (max-width:445px) {
+  .om-switch .ant-segmented-item-label {
+    padding-inline: 8px;
+  }
+  .om-switch .ant-segmented-item-icon {
+    display: none;
+  }
+  .om-list-row > span {
+    width: 100%;
+  }
+  .om-list-row .om-next {
+    max-width: 100%;
+  }
 }

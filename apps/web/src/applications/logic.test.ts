@@ -3,6 +3,8 @@ import { emptyDraft, type Activity, type Application } from '@offermaster/contra
 import { validateFields } from './fields'
 import {
   byUrgency,
+  similarApplications,
+  identifyingDetails,
   closeDraft,
   filterApps,
   followUp,
@@ -138,6 +140,19 @@ describe('跨计划查询与输入校验', () => {
       app,
     ])
     expect(filterApps(candidates, { ...initialFilter, status: 'closed' })).toEqual([candidates[1]])
+  })
+  it('同岗重复投递仅提示相近的进行中记录，区分计划和编号', () => {
+    const a = application({ company: 'Ａ科技', plan: '春招', id: 'abc12300' })
+    const other = { ...a, id: 'def45600' }
+    expect(
+      similarApplications(
+        [a, { ...a, status: 'closed' }, { ...a, plan: '秋招' }, { ...a, role: '财务' }],
+        { ...a, company: ' a科技 ' },
+      ),
+    ).toEqual([a])
+    expect(identifyingDetails(a, 'Asia/Shanghai')).not.toBe(
+      identifyingDetails(other, 'Asia/Shanghai'),
+    )
   })
   it('防止补充字段的值被空键或重名覆盖', () => {
     expect(validateFields([[' ', '123']])).toBeTruthy()

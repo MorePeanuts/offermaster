@@ -5,6 +5,46 @@ import { DateTime } from 'luxon'
 
 export const statuses = { active: '进行中', paused: '已暂停', closed: '已结束' }
 export const results = ['录用入职', '未通过', '主动退出', '项目取消', '其他']
+const normalized = (value: string) =>
+  value.normalize('NFKC').trim().toLowerCase().replace(/\s+/g, ' ')
+export function duplicateIds(apps: Application[]) {
+  const groups = new Map<string, string[]>()
+  for (const app of apps) {
+    const key = JSON.stringify([normalized(app.company), normalized(app.role)])
+    const group = groups.get(key)
+    if (group) group.push(app.id)
+    else groups.set(key, [app.id])
+  }
+  return new Set([...groups.values()].filter((group) => group.length > 1).flat())
+}
+
+export function similarApplications(apps: Application[], draft: Draft) {
+  const company = normalized(draft.company),
+    role = normalized(draft.role),
+    plan = normalized(draft.plan)
+  if (!company) return []
+  return apps.filter(
+    (a) =>
+      a.status !== 'closed' &&
+      normalized(a.company) === company &&
+      normalized(a.role) === role &&
+      (!plan || !a.plan || normalized(a.plan) === plan),
+  )
+}
+
+export function identifyingDetails(app: Application, zone: string) {
+  return [
+    app.city,
+    app.batch,
+    app.channel,
+    app.extra['网申编号'] || app.extra['提交编号'],
+    DateTime.fromISO(app.createdAt, { zone }).toFormat('yy/M/d') + ' 创建',
+    '#' + app.id.slice(0, 6),
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+
 export const waitingChoices = ['待我处理', '等待反馈', '待补时间']
 
 export const initialFilter = {
@@ -32,7 +72,7 @@ export function filterApps(apps: Application[], f: Filter, timezone = 'UTC') {
     if (f.type && a.type !== f.type) return false
     if (f.stage && a.stage !== f.stage) return false
     if (f.waiting && nextAction(a, now.toMillis()) !== f.waiting) return false
-    if (f.time === 'idle' && Date.parse(a.updatedAt) > idleBefore) return false
+    if (f.time === 'idle' && Date.parse(a.progressAt ?? a.updatedAt) > idleBefore) return false
     if (
       f.time === 'week' &&
       !a.activities.some((item) => {
@@ -50,7 +90,9 @@ export function filterApps(apps: Application[], f: Filter, timezone = 'UTC') {
       a.stage,
       a.step,
       nextAction(a, now.toMillis()),
-      ...a.steps.map((s) => s.name),
+      ...a.steps.flatMap((s) => [s.name, s.note]),
+      ...a.activities.map((item) => item.title),
+      a.id.slice(0, 6),
       a.result,
       a.type,
       a.city,

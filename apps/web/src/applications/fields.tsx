@@ -44,6 +44,15 @@ export function ExtraFields({
           添加字段
         </Button>
       </div>
+      <div className="om-inline">
+        {['岗位描述', '薪资范围', '简历版本']
+          .filter((label) => !fields.some(([k]) => k.trim() === label))
+          .map((label) => (
+            <Button size="small" key={label} onClick={() => change([...fields, [label, '']])}>
+              + {label}
+            </Button>
+          ))}
+      </div>
       {fields.map(([name, value], i) => (
         <div key={i} className="om-field-pair">
           <Suggestions
@@ -54,7 +63,7 @@ export function ExtraFields({
             onChange={(next) => change(fields.map((pair, j) => (i === j ? [next, value] : pair)))}
           />
           <Input.TextArea
-            rows={1}
+            autoSize={{ minRows: name === '岗位描述' ? 4 : 1, maxRows: 10 }}
             aria-label={'字段内容 ' + (i + 1)}
             value={value}
             placeholder="字段内容"

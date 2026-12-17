@@ -1,3 +1,4 @@
+import { DateTime } from 'luxon'
 import { Avatar as AntAvatar, Badge, Button, Card, Dropdown, Tag } from 'antd'
 import { useState, type ReactNode } from 'react'
 import {
@@ -16,7 +17,7 @@ import { stages, type Application, type Stage } from '@offermaster/contracts'
 import { nextAction, targetMs } from '@offermaster/domain'
 import type { BoardProps } from '../props'
 import { activityText } from '../schedule/logic'
-import { move, statuses, upcoming } from './logic'
+import { identifyingDetails, move, statuses, upcoming } from './logic'
 
 export function Avatar({ name }: { name: string }) {
   const hue = name.codePointAt(0) || 0
@@ -58,11 +59,12 @@ export function NextAction({
 }
 
 interface Props extends BoardProps {
+  duplicates: Set<string>
   show: (a: Application) => void
   add: (stage: Stage) => void
 }
 
-export function Lanes({ apps, user, save, notify, editActivity, show, add }: Props) {
+export function Lanes({ duplicates, apps, user, save, notify, editActivity, show, add }: Props) {
   const [moving, setMoving] = useState('')
   const [dragging, setDragging] = useState<Application>()
   const sensors = useSensors(
@@ -116,6 +118,7 @@ export function Lanes({ apps, user, save, notify, editActivity, show, add }: Pro
                 <Ticket
                   key={a.id}
                   app={a}
+                  duplicate={duplicates.has(a.id)}
                   user={user}
                   moving={!!moving}
                   changeStage={changeStage}
@@ -146,7 +149,10 @@ function Lane({ stage, origin, count, add, children }: LaneProps) {
       ref={setNodeRef}
       aria-label={stage}
       className={
-        'om-lane lane-' + stages.indexOf(stage) + (isOver && origin !== stage ? ' over' : '')
+        'om-lane lane-' +
+        stages.indexOf(stage) +
+        (!count ? ' is-empty' : '') +
+        (isOver && origin !== stage ? ' over' : '')
       }
     >
       <div className="om-lane-head">
@@ -176,13 +182,25 @@ function Lane({ stage, origin, count, add, children }: LaneProps) {
 
 interface TicketProps extends Pick<Props, 'user' | 'show' | 'editActivity'> {
   app: Application
+  duplicate: boolean
   moving: boolean
   changeStage: (app: Application, stage: Stage) => Promise<void>
 }
 
-function Ticket({ app: a, user, moving, changeStage, editActivity, show }: TicketProps) {
+function Ticket({ duplicate, app: a, user, moving, changeStage, editActivity, show }: TicketProps) {
   const closed = a.status === 'closed'
   const waiting = nextAction(a, Date.now())
+  const days = Math.floor(
+    DateTime.now()
+      .setZone(user.timezone)
+      .startOf('day')
+      .diff(
+        DateTime.fromISO(a.progressAt ?? a.updatedAt, { zone: user.timezone }).startOf('day'),
+        'days',
+      ).days,
+  )
+  const showAge =
+    days > 0 && a.status === 'active' && (waiting.startsWith('等待') || waiting === '建议跟进')
   const hasNext = a.activities.some((act) => act.status === 'pending')
   // Only the card body starts a drag. The action row remains keyboard- and touch-operable.
   const { listeners, setNodeRef, setActivatorNodeRef, isDragging, transform } = useDraggable({
@@ -211,6 +229,7 @@ function Ticket({ app: a, user, moving, changeStage, editActivity, show }: Ticke
               <span>{a.role || a.plan || a.city || a.type}</span>
             </span>
           </span>
+          {duplicate && <small>{identifyingDetails(a, user.timezone)}</small>}
           <span className="om-badges">
             {a.status !== 'active' && (
               <Tag variant="filled">{(closed && a.result) || statuses[a.status]}</Tag>
@@ -219,6 +238,11 @@ function Ticket({ app: a, user, moving, changeStage, editActivity, show }: Ticke
             {a.step && (
               <Tag variant="filled" color="cyan">
                 {a.step}
+              </Tag>
+            )}
+            {showAge && (
+              <Tag variant="filled" color={days >= 7 ? 'orange' : undefined}>
+                已等 {days} 天
               </Tag>
             )}
             {hasNext && waiting && <Tag variant="filled">{waiting}</Tag>}

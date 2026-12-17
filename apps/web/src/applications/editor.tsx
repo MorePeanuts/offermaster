@@ -14,7 +14,13 @@ import {
   type Stage,
 } from '@offermaster/contracts'
 import { ExtraFields, validateFields, type FieldPair } from './fields'
-import { safeLink, stepOptions, waitingChoices } from './logic'
+import {
+  similarApplications,
+  identifyingDetails,
+  safeLink,
+  stepOptions,
+  waitingChoices,
+} from './logic'
 
 interface Props {
   user: Profile
@@ -24,14 +30,26 @@ interface Props {
   creating: boolean
   busy: boolean
   submit: (draft: Draft) => void
+  openApp: (app: Application) => void
   cancel: () => void
 }
 
-export function Editor({ apps, user, base, initial, creating, busy, submit, cancel }: Props) {
+export function Editor({
+  apps,
+  user,
+  base,
+  initial,
+  creating,
+  busy,
+  submit,
+  cancel,
+  openApp,
+}: Props) {
   const [d, setDraft] = useState<Draft>(() => ({ ...emptyDraft(), ...initial }))
   const [fields, setFields] = useState<FieldPair[]>(() => Object.entries(d.extra))
   const [tags, setTags] = useState(d.tags.join('，'))
   const [error, setError] = useState('')
+  const similar = creating ? similarApplications(apps, d) : []
   const project = d.type === '项目申请'
   const plans = [...new Set(apps.map((a) => a.plan).filter(Boolean))]
   const steps = stepOptions(apps, d)
@@ -171,20 +189,26 @@ export function Editor({ apps, user, base, initial, creating, busy, submit, canc
             ))}
           </div>
         )}
-        <label className="om-wide">
-          下一步（留空时自动推导）
-          <Suggestions
-            label="下一步"
-            value={d.waiting}
-            placeholder={
-              nextAction({ ...changeFocus(d, d.stage, d.step), waiting: '' }, Date.now()) ||
-              '例如 等待反馈'
-            }
-            choices={waitingChoices}
-            onChange={(v) => set('waiting', v)}
-          />
-        </label>
       </div>
+      {similar.length > 0 && (
+        <Alert
+          type="warning"
+          showIcon
+          title="已有相似申请，是否为另一次投递？"
+          description={
+            <div className="sc-field">
+              {similar.map((a) => (
+                <div key={a.id}>
+                  <Button type="link" disabled={busy} onClick={() => openApp(a)}>
+                    查看已有申请
+                  </Button>
+                  {a.plan} · {a.stage} · {identifyingDetails(a, user.timezone)}
+                </div>
+              ))}
+            </div>
+          }
+        />
+      )}
       {schedules.fields}
       <Collapse
         className="om-more"
@@ -198,6 +222,31 @@ export function Editor({ apps, user, base, initial, creating, busy, submit, canc
             children: (
               <>
                 <div className="om-form-grid">
+                  <label className="om-wide">
+                    下一步（留空时自动推导）
+                    <Suggestions
+                      label="下一步"
+                      value={d.waiting}
+                      placeholder={
+                        nextAction(
+                          { ...changeFocus(d, d.stage, d.step), waiting: '' },
+                          Date.now(),
+                        ) || '例如 等待反馈'
+                      }
+                      choices={waitingChoices}
+                      onChange={(v) => set('waiting', v)}
+                    />
+                  </label>
+                  <label className="om-wide">
+                    备注
+                    <Input.TextArea
+                      rows={3}
+                      maxLength={20000}
+                      value={d.notes}
+                      placeholder="记录电话沟通、岗位要求或面试复盘"
+                      onChange={(e) => set('notes', e.target.value)}
+                    />
+                  </label>
                   <label>
                     批次
                     <Input
@@ -246,16 +295,6 @@ export function Editor({ apps, user, base, initial, creating, busy, submit, canc
           },
         ]}
       />
-      <label>
-        备注
-        <Input.TextArea
-          rows={3}
-          maxLength={20000}
-          value={d.notes}
-          placeholder="记录电话沟通、岗位要求或面试复盘"
-          onChange={(e) => set('notes', e.target.value)}
-        />
-      </label>
       <div className="om-submit">
         {schedules.error}
         {error && <Alert type="error" showIcon title={error} />}
@@ -263,7 +302,7 @@ export function Editor({ apps, user, base, initial, creating, busy, submit, canc
           取消
         </Button>
         <Button htmlType="submit" type="primary" disabled={busy}>
-          {busy ? '保存中…' : creating ? '保存申请' : '保存修改'}
+          {busy ? '保存中…' : similar.length ? '另投一次' : creating ? '保存申请' : '保存修改'}
         </Button>
       </div>
     </form>

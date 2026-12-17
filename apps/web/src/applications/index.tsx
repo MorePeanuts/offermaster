@@ -2,7 +2,7 @@ import { nextAction } from '@offermaster/domain'
 import { Button, Empty, Input, Segmented, Select, Tag } from 'antd'
 import { options } from '../controls'
 import { useEffect, useState } from 'react'
-import { Columns3, Plus, Search, SlidersHorizontal, Table2, X } from 'lucide-react'
+import { List, Columns3, Plus, Search, SlidersHorizontal, Table2, X } from 'lucide-react'
 import {
   stages,
   types,
@@ -12,8 +12,16 @@ import {
   type Stage,
 } from '@offermaster/contracts'
 import type { BoardAction, BoardProps } from '../props'
-import { byUrgency, filterApps, initialFilter, statuses, type Filter } from './logic'
-import { Lanes } from './lanes'
+import {
+  duplicateIds,
+  identifyingDetails,
+  byUrgency,
+  filterApps,
+  initialFilter,
+  statuses,
+  type Filter,
+} from './logic'
+import { Lanes, NextAction } from './lanes'
 import { ApplicationTable } from './table'
 import { ApplicationPanel } from './panel'
 import { choices, SavedFilters } from './saved-filters'
@@ -27,6 +35,7 @@ export function Applications(props: BoardProps) {
   const [panel, setPanel] = useState<Panel | null>(null)
   const [expanded, setExpanded] = useState(false)
   const filtered = filterApps(apps, filter, props.user.timezone).sort(byUrgency)
+  const duplicates = duplicateIds(filtered)
   const plans = [
     ...new Set(
       apps
@@ -89,13 +98,14 @@ export function Applications(props: BoardProps) {
       </header>
 
       <div className="om-tools">
-        <Segmented<'board' | 'table'>
+        <Segmented<'board' | 'table' | 'list'>
           className="om-switch"
           aria-label="申请视图"
           value={view}
           onChange={setView}
           options={[
             { value: 'board', icon: <Columns3 size={15} />, label: '看板' },
+            { value: 'list', icon: <List size={15} />, label: '列表' },
             { value: 'table', icon: <Table2 size={15} />, label: '表格' },
           ]}
         />
@@ -191,10 +201,34 @@ export function Applications(props: BoardProps) {
       {view === 'board' ? (
         <>
           {noResults}
-          <Lanes {...props} apps={filtered} show={show} add={add} />
+          <Lanes duplicates={duplicates} {...props} apps={filtered} show={show} add={add} />
         </>
+      ) : view === 'list' ? (
+        <div className="om-list">
+          {noResults}
+          {filtered.map((a) => (
+            <Button className="om-list-row" key={a.id} onClick={() => show(a)}>
+              <span>
+                <strong>{a.company}</strong> · {a.role || a.type}
+                <small>{[a.plan, a.stage, a.step, a.result].filter(Boolean).join(' · ')}</small>
+                {duplicates.has(a.id) && (
+                  <small>{identifyingDetails(a, props.user.timezone)}</small>
+                )}
+              </span>
+              <span>
+                <NextAction app={a} zone={props.user.timezone} card />
+              </span>
+            </Button>
+          ))}
+        </div>
       ) : (
-        <ApplicationTable {...props} apps={filtered} show={show} emptyText={noResults} />
+        <ApplicationTable
+          duplicates={duplicates}
+          {...props}
+          apps={filtered}
+          show={show}
+          emptyText={noResults}
+        />
       )}
 
       {panel && (panel.kind === 'new' || detail) && (

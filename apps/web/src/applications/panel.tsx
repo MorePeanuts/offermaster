@@ -145,6 +145,7 @@ export function ApplicationPanel(props: Props) {
         {error && <Alert showIcon type="error" className="om-error" title={error} />}
         {mode.kind === 'edit' && (
           <Editor
+            openApp={props.openApp}
             user={user}
             base={mode.base}
             apps={apps}

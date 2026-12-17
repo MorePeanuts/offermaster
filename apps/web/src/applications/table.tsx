@@ -27,12 +27,29 @@ type Column = (typeof keys)[number]
 type Editable = Exclude<Column, 'activities' | 'status' | 'type' | 'stage'>
 
 interface Props extends BoardProps {
+  duplicates: Set<string>
   emptyText?: React.ReactNode
   show: (a: Application) => void
 }
 
-export function ApplicationTable({ apps, user, save, show, batch, notify, emptyText }: Props) {
-  const [columns, setColumns] = useState<Column[]>(keys.slice(0, 8))
+export function ApplicationTable({
+  duplicates,
+  apps,
+  user,
+  save,
+  show,
+  batch,
+  notify,
+  emptyText,
+}: Props) {
+  const [columns, setColumns] = useState<Column[]>([
+    'role',
+    'stage',
+    'step',
+    'status',
+    'waiting',
+    'activities',
+  ])
   const [ids, setIds] = useState<string[]>([])
   const [pending, setPending] = useState(false)
   const selected = apps.filter((a) => ids.includes(a.id))
@@ -41,7 +58,16 @@ export function ApplicationTable({ apps, user, save, show, batch, notify, emptyT
     (k) => ({
       key: k,
       title: k === 'activities' ? '最近安排' : fieldLabels[k],
-      width: k === 'activities' || k === 'notes' ? 246 : k === 'company' ? 136 : 155,
+      width:
+        k === 'activities' || k === 'notes'
+          ? 246
+          : k === 'company'
+            ? 136
+            : k === 'status'
+              ? 100
+              : k === 'type'
+                ? 110
+                : 145,
       fixed: k === 'company' ? 'start' : undefined,
       defaultSortOrder: k === 'activities' ? 'ascend' : undefined,
       sorter: (a, b) =>
@@ -56,6 +82,9 @@ export function ApplicationTable({ apps, user, save, show, batch, notify, emptyT
         k === 'company' ? (
           <Button type="link" className="om-company" onClick={() => show(app)} title={app.company}>
             {app.company}
+            {duplicates.has(app.id) && (
+              <small> · {app.city || app.batch || app.id.slice(0, 6)}</small>
+            )}
           </Button>
         ) : (
           cell(app, k)

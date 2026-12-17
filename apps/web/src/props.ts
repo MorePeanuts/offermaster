@@ -16,8 +16,8 @@ export interface CommonProps {
 }
 export type BoardAction = { kind: 'new' } | { kind: 'detail'; id: string }
 export interface BoardProps extends CommonProps {
-  view: 'board' | 'table'
-  setView: (view: 'board' | 'table') => void
+  view: 'board' | 'table' | 'list'
+  setView: (view: 'board' | 'table' | 'list') => void
   action: BoardAction | null
   remove: (app: Application) => Promise<void>
   clearAction: () => void

@@ -31,7 +31,7 @@ import { messageOf } from './client'
 import { createQueryClient, useWorkspace, useApplicationActions } from './queries'
 import { Brand, Account, Settings } from './Account'
 import { Applications } from './applications'
-import { filterApps, initialFilter } from './applications/logic'
+import { identifyingDetails, filterApps, initialFilter } from './applications/logic'
 import { ActivityEditor, Schedule } from './schedule'
 import './shell.css'
 
@@ -78,7 +78,7 @@ function Root() {
 function Shell({ data }: { data: Workspace }) {
   const { apps, user, notices } = data
   const [page, setPage] = useState<Page>('apps')
-  const [view, setView] = useState<'board' | 'table'>('board')
+  const [view, setView] = useState<'board' | 'table' | 'list'>('board')
   const [action, setAction] = useState<BoardAction | null>(null)
   const [overlay, setOverlay] = useState<'inbox' | 'search'>()
   const [editor, setEditor] = useState<Pick<EditorProps, 'app' | 'activity' | 'date'>>()
@@ -246,6 +246,7 @@ function Shell({ data }: { data: Workspace }) {
                   <small>
                     {a.plan} {a.status === 'closed' ? '已结束' : a.stage} {a.step}
                   </small>
+                  <small>{identifyingDetails(a, user.timezone)}</small>
                 </Button>
               ))}
               {!matches.length && (

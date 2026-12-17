@@ -13,7 +13,7 @@ const allowed = z.object({
   status: z.enum(['', 'open', 'active', 'paused', 'closed']),
 })
 
-export const choices = { week: '本周日程', idle: '7 天未更新' }
+export const choices = { week: '本周日程', idle: '7 天无进展' }
 type Preset = z.infer<typeof allowed>
 const statusNames = { ...statuses, '': '所有状态', open: '未结束' }
 
