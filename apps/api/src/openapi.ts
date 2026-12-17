@@ -84,6 +84,7 @@ const outputs = {
     version: z.int().positive(),
     draft: draftSchema,
     changes: z.array(z.string()),
+    warnings: z.array(z.string()),
     nextAction: z.string(),
   }),
   Health: z.object({ ok: z.literal(true) }),

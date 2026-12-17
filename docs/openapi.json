@@ -1283,6 +1283,12 @@
               "type": "string"
             }
           },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "nextAction": {
             "type": "string"
           }
@@ -1291,6 +1297,7 @@
           "version",
           "draft",
           "changes",
+          "warnings",
           "nextAction"
         ]
       },

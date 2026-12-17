@@ -81,6 +81,9 @@ describe('跨端 HTTP 契约', () => {
       }
       return value
     })
+    expect(schemas?.ProgressPreview).toMatchObject({
+      properties: { warnings: { type: 'array', items: { type: 'string' } } },
+    })
     expect(schemas?.Workspace).toMatchObject({
       properties: {
         user: link('Profile'),

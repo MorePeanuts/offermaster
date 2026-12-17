@@ -276,6 +276,12 @@ export function ProgressDialog({ app, item, apps, user, close, notify }: Props) 
       onCancel={close}
       footer={
         <div className="om-progress-footer">
+          {!!(cancel.length || warnings.length) && (
+            <div className="om-notice">
+              {warnings.length > 0 && <span>有 {warnings.length} 项时间风险</span>}
+              {cancel.length > 0 && <span>将取消 {cancel.length} 项日程</span>}
+            </div>
+          )}
           <Button onClick={close} disabled={busy}>
             取消
           </Button>

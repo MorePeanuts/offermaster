@@ -160,7 +160,11 @@ export function ActivityFields({
             value={pickerValue(date)}
             placeholder="选择日期"
             onChange={(day) =>
-              change(!day ? '' : day.toISODate()! + (dateOnly ? '' : 'T' + (time || '09:00')))
+              change(
+                !day
+                  ? ''
+                  : day.toISODate()! + (dateOnly || (mode && !time) ? '' : 'T' + (time || '09:00')),
+              )
             }
           />
           {!dateOnly && (

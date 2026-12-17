@@ -190,6 +190,50 @@ describe.skipIf(!url)('HTTP + PostgreSQL + durable reminders', () => {
     expect((await fetch(base + '/logout', { method: 'POST', body: '{}' })).status).toBe(415)
   })
 
+  it('previews conflicts for the owner only, excluding the session being completed', async () => {
+    const owner = browser(),
+      other = browser()
+    const meeting = {
+      id: randomUUID(),
+      kind: 'event',
+      title: '初面',
+      start: '2035-02-11T08:00:00Z',
+      end: '2035-02-11T09:00:00Z',
+      timezone: 'Asia/Shanghai',
+      dateOnly: false,
+      reminders: [],
+      note: '',
+      url: '',
+      status: 'pending',
+    }
+    for (const [request, email] of [
+      [owner, 'owner'],
+      [other, 'other'],
+    ] as const) {
+      await request('/register', {
+        email: email + '-conflict@example.test',
+        password: 'local-password',
+      })
+      await request('/apps', { ...job(email), activities: [meeting] }, 200)
+    }
+    const app = await owner<Application>('/apps', { ...job('current'), activities: [meeting] }, 200)
+    const command = {
+      version: 1,
+      activityId: meeting.id,
+      decision: {
+        kind: 'interview',
+        id: randomUUID(),
+        name: '二面',
+        appointment: { ...meeting, id: randomUUID() },
+      },
+    }
+    const preview = await owner<{ warnings: string[] }>(
+      '/apps/' + app.id + '/progress/preview',
+      command,
+      200,
+    )
+    expect(preview.warnings).toEqual([expect.stringContaining('owner · 初面 重叠 60 分钟')])
+  })
   it('preserves waiting time across notes and schedules a confirmed window reservation', async () => {
     const request = browser()
     await request('/register', { email: 'window@example.test', password: 'local-password' })

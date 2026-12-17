@@ -1,5 +1,11 @@
 import { randomUUID } from 'node:crypto'
-import { nextAction, planProgress, ProgressError, withNamedStep } from '@offermaster/domain'
+import {
+  conflictChecker,
+  nextAction,
+  planProgress,
+  ProgressError,
+  withNamedStep,
+} from '@offermaster/domain'
 import {
   BadRequestException,
   ConflictException,
@@ -17,6 +23,7 @@ import {
 import {
   createApplication,
   readDraft,
+  readActivity,
   syncSteps,
   syncActivities,
   includeActivities,
@@ -178,7 +185,27 @@ export class ApplicationsService {
       where: { ownerId_id: { ownerId, id } },
     })
     if (!row) throw new NotFoundException('申请不存在')
-    return review(serialize(row, readDraft(row)), input, new Date())
+    const now = new Date()
+    const preview = review(serialize(row, readDraft(row)), input, now)
+    const decision = input.decision
+    const candidate = 'appointment' in decision ? decision.appointment : undefined
+    if (!candidate) return { ...preview, warnings: [] }
+    const [user, sessions] = await Promise.all([
+      this.db.user.findUniqueOrThrow({ where: { id: ownerId }, select: { timezone: true } }),
+      this.db.activity.findMany({
+        where: {
+          ownerId,
+          status: 'pending',
+          OR: [{ kind: 'event' }, { reservedAt: { not: null } }],
+        },
+        include: { application: { select: { id: true, company: true } } },
+      }),
+    ])
+    const entries = sessions
+      .filter((a) => a.appId !== id || a.id !== input.activityId)
+      .map((a) => ({ app: a.application, item: readActivity(a) }))
+    const check = conflictChecker(entries, user.timezone, now.getTime())
+    return { ...preview, warnings: check(candidate, id) }
   }
 
   private async edit(

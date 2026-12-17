@@ -388,6 +388,7 @@ export interface components {
             version: number;
             draft: components["schemas"]["Draft"];
             changes: string[];
+            warnings: string[];
             nextAction: string;
         };
         Health: {
