@@ -219,7 +219,8 @@ export function Schedule(props: ScheduleProps) {
       {progress && (
         <ProgressDialog
           {...progress}
-          zone={user.timezone}
+          apps={props.apps}
+          user={user}
           notify={notify}
           close={() => setProgress(undefined)}
         />

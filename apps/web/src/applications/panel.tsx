@@ -1,18 +1,8 @@
 import { DeleteStep, StepEditor, StepTimeline } from './steps'
+import { PendingReview, suggestedCancellations } from './pending'
 import { ProgressDialog } from './progress'
 import { nextAction, stepLabels } from '@offermaster/domain'
-import {
-  Alert,
-  Button,
-  Checkbox,
-  Collapse,
-  Descriptions,
-  Empty,
-  Modal,
-  Select,
-  Spin,
-  Tag,
-} from 'antd'
+import { Alert, Button, Collapse, Descriptions, Empty, Modal, Select, Spin, Tag } from 'antd'
 import { options } from '../controls'
 import { useHistory } from '../queries'
 import { useState } from 'react'
@@ -61,6 +51,7 @@ const titles = {
 
 export function ApplicationPanel(props: Props) {
   const { app, apps, initial, onDismiss, onCreated, notify, user, save, remove } = props
+  const [progress, setProgress] = useState<{ app: Application; item?: Activity }>()
   const [mode, setMode] = useState<Mode>(app ? { kind: 'view' } : { kind: 'edit' })
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -107,6 +98,16 @@ export function ApplicationPanel(props: Props) {
     }
   }
 
+  if (progress)
+    return (
+      <ProgressDialog
+        {...progress}
+        user={user}
+        apps={apps}
+        notify={notify}
+        close={() => setProgress(undefined)}
+      />
+    )
   return (
     <Modal
       open
@@ -156,6 +157,7 @@ export function ApplicationPanel(props: Props) {
         )}
         {mode.kind === 'view' && app && (
           <Details
+            setProgress={setProgress}
             {...props}
             app={app}
             go={go}
@@ -238,8 +240,8 @@ export function ApplicationPanel(props: Props) {
 }
 
 function Details({
+  setProgress,
   app,
-  notify,
   user,
   editActivity,
   go,
@@ -247,13 +249,13 @@ function Details({
   busy,
 }: Props & {
   app: Application
+  setProgress: (p: { app: Application; item?: Activity }) => void
   go: (mode: Mode) => void
   apply: (d: Draft, label: string) => void
   busy: boolean
 }) {
   const { data: timeline, error } = useHistory(app)
 
-  const [progress, setProgress] = useState<{ app: Application; item?: Activity }>()
   const next = nextAction(app, Date.now())
   const active = app.status === 'active'
   const closed = app.status === 'closed'
@@ -374,14 +376,6 @@ function Details({
         edit={(step) => go({ kind: 'step', base: app, step })}
         remove={(step) => go({ kind: 'removeStep', base: app, step })}
       />
-      {progress && (
-        <ProgressDialog
-          {...progress}
-          zone={user.timezone}
-          notify={notify}
-          close={() => setProgress(undefined)}
-        />
-      )}
       <section className="om-section">
         <strong>申请信息</strong>
         <InfoList snapshot={app} />
@@ -512,14 +506,14 @@ function Finish({
   cancel: () => void
 }) {
   const [result, setResult] = useState('')
-  const [cancelled, setCancelled] = useState(new Set<string>())
   const pending = upcoming(app)
+  const [cancelled, setCancelled] = useState(() => suggestedCancellations(pending))
   return (
     <form
       className="om-editor"
       onSubmit={(e) => {
         e.preventDefault()
-        submit(closeDraft(app, result, cancelled))
+        submit(closeDraft(app, result, new Set(cancelled)))
       }}
     >
       <h3>
@@ -535,27 +529,7 @@ function Finish({
           onChange={setResult}
         />
       </label>
-      {pending.length > 0 && (
-        <div>
-          <strong>勾选要取消的日程</strong>
-          <p>未勾选的日程及提醒将继续保留。</p>
-          {pending.map((a) => (
-            <Checkbox
-              key={a.id}
-              className="om-cancel"
-              checked={cancelled.has(a.id)}
-              onChange={(e) => {
-                const ids = new Set(cancelled)
-                if (e.target.checked) ids.add(a.id)
-                else ids.delete(a.id)
-                setCancelled(ids)
-              }}
-            >
-              {activityText(a, zone)} · {a.title}
-            </Checkbox>
-          ))}
-        </div>
-      )}
+      <PendingReview items={pending} cancel={cancelled} change={setCancelled} zone={zone} />
       <div className="om-submit">
         <Button htmlType="button" onClick={cancel} disabled={busy}>
           取消

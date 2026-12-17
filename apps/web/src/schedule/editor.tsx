@@ -82,7 +82,8 @@ export function ActivityEditor(props: EditorProps) {
         <ProgressDialog
           app={app}
           item={completing}
-          zone={user.timezone}
+          apps={props.apps}
+          user={user}
           close={() => setCompleting(undefined)}
           notify={(message) => {
             props.notify(message)
