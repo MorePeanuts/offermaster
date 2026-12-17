@@ -32,8 +32,11 @@ export function ActivityEditor(props: EditorProps) {
   }
 
   let warnings: string[] = []
+  let slot
   try {
-    warnings = conflicts(buildActivity(form), owner)
+    const draft = buildActivity(form)
+    warnings = conflicts(draft, owner)
+    slot = conflicts.slot(draft, owner, Date.now())
   } catch {
     /* Incomplete date or time. */
   }
@@ -146,7 +149,7 @@ export function ActivityEditor(props: EditorProps) {
             </div>
           )}
 
-          <ActivityFields form={form} update={update} user={user} warnings={warnings} />
+          <ActivityFields form={form} update={update} user={user} warnings={warnings} slot={slot} />
         </div>
         <div className="sc-split sc-footer">
           {error && <Alert type="error" showIcon title={error} />}

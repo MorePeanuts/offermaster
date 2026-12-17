@@ -12,7 +12,7 @@ export function entriesOf(apps: Application[]): Entry[] {
 }
 
 export function replaceActivity(app: Application, item: Activity): Draft {
-  const { id, version, createdAt, updatedAt, ...draft } = app
+  const { id, version, createdAt, updatedAt, progressAt, ...draft } = app
   draft.activities = app.activities.some((a) => item.id === a.id)
     ? app.activities.map((a) => (item.id === a.id ? item : a))
     : [...app.activities, item]
@@ -22,6 +22,13 @@ export function replaceActivity(app: Application, item: Activity): Draft {
 /** Date-only tasks have no exact deadline. Do not mark them overdue when their morning reminder fires. */
 export function section(a: Activity, now: DateTime) {
   if (a.status !== 'pending') return 'history'
+  if (
+    a.reservedAt &&
+    a.duration &&
+    Date.parse(a.reservedAt) <= now.toMillis() &&
+    Date.parse(a.reservedAt) + a.duration * 60000 > now.toMillis()
+  )
+    return 'ongoing'
   const target = DateTime.fromMillis(targetMs(a), { zone: a.dateOnly ? a.timezone : now.zoneName! })
   const today = now.toISODate()!
   const targetDay = target.toISODate()!
@@ -51,9 +58,20 @@ export function dateSpan(a: Activity, zone: string): [string, string] {
 }
 
 /** Parse appointments once per workspace change, rather than re-parsing all timestamps for each row. */
+// A confirmed reservation occupies time without changing the official exam window.
+export function fixedSession(item: Activity): Activity {
+  if (!item.reservedAt || !item.duration) return item
+  return {
+    ...item,
+    kind: 'event',
+    start: item.reservedAt,
+    end: new Date(Date.parse(item.reservedAt) + item.duration * 60000).toISOString(),
+  }
+}
 type ConflictEntry = { app: Pick<Application, 'id' | 'company'>; item: Activity }
-export function conflictChecker(entries: ConflictEntry[], zone: string) {
-  const events = entries
+function appointments(entries: ConflictEntry[], zone: string) {
+  return entries
+    .map(({ app, item }) => ({ app, item: fixedSession(item) }))
     .filter(({ item }) => item.status === 'pending' && item.kind === 'event')
     .map(({ app, item }) => ({
       app,
@@ -63,7 +81,37 @@ export function conflictChecker(entries: ConflictEntry[], zone: string) {
       end: item.end ? Date.parse(item.end) : Infinity,
     }))
     .sort((a, b) => a.start - b.start)
-  return (item: Activity, owner: string) => {
+}
+
+// Scan backwards. Moving the candidate end to an overlapping meeting's start
+// also covers nested meetings, without counting the overlaps twice.
+function lastSlot(
+  events: ReturnType<typeof appointments>,
+  item: Activity,
+  owner: string,
+  now: number,
+) {
+  if (item.kind !== 'window' || !item.duration || !item.end || item.dateOnly) return
+  let end = Date.parse(item.end)
+  const duration = item.duration * 60000
+  for (let i = events.length - 1; i >= 0; i--) {
+    const e = events[i]
+    if (
+      e.item.dateOnly ||
+      !e.item.end ||
+      e.start >= end ||
+      (e.app.id === owner && e.item.id === item.id)
+    )
+      continue
+    if (e.end > end - duration) end = e.start
+  }
+  const start = end - duration
+  return start >= Math.max(Date.parse(item.start), now) ? { start, end } : null
+}
+export function conflictChecker(entries: ConflictEntry[], zone: string, now = 0) {
+  const events = appointments(entries, zone)
+  const check = (source: Activity, owner: string) => {
+    const item = fixedSession(source)
     const warnings: string[] = []
     if (item.status !== 'pending' || !['event', 'window'].includes(item.kind)) return warnings
     const same = (e: ConflictEntry) => e.item.id === item.id && owner === e.app.id
@@ -71,15 +119,14 @@ export function conflictChecker(entries: ConflictEntry[], zone: string) {
     const end = item.end ? Date.parse(item.end) : Infinity
     if (item.kind === 'window') {
       if (!item.duration || item.dateOnly) return warnings
-      // Find the largest contiguous gap. Overlapping appointments only block their union.
-      let freeFrom = start
-      const needed = item.duration * 60000
-      for (const event of events) {
-        if (same(event) || event.item.dateOnly || !event.item.end) continue
-        if (Math.min(event.start, end) - freeFrom >= needed) break
-        freeFrom = Math.max(freeFrom, event.end)
-      }
-      if (end - freeFrom < needed) warnings.push('扣除已确定的场次后，可连续作答的时间不足。')
+      const slot = lastSlot(events, item, owner, now)
+      if (!slot) warnings.push('扣除已确定的场次后，可连续作答的时间不足。')
+      else if (slot.start < targetMs(item))
+        warnings.push(
+          '最晚开考时间与其他安排冲突，建议最迟 ' +
+            DateTime.fromMillis(slot.start, { zone }).toFormat('M/d HH:mm') +
+            ' 开始作答。',
+        )
       return warnings
     }
     const [startDay, endDay] = dateSpan(item, zone)
@@ -102,6 +149,9 @@ export function conflictChecker(entries: ConflictEntry[], zone: string) {
     }
     return warnings
   }
+  return Object.assign(check, {
+    slot: (item: Activity, owner: string, at: number) => lastSlot(events, item, owner, at),
+  })
 }
 
 export function postpone(item: Activity, now: DateTime): Activity {

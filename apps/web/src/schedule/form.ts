@@ -84,6 +84,14 @@ export function buildActivity(form: FormState): Activity {
     }
   }
   if (kind !== 'window') delete result.remindOnOpen
+  if (
+    result.reservedAt &&
+    (!result.duration ||
+      !result.end ||
+      Date.parse(result.reservedAt) < Date.parse(result.start) ||
+      Date.parse(result.reservedAt) + result.duration * 60000 > Date.parse(result.end))
+  )
+    throw new Error('调整窗口前请先解除原作答预留')
   return result
 }
 

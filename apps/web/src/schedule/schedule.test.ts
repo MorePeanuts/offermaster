@@ -128,6 +128,28 @@ describe('工作台与月历', () => {
     )
   })
 
+  it('倒推连续作答时段并在预约后保留官方窗口，改期后重新计算', () => {
+    const exam = event({ kind: 'window', start: stamp('09:00'), end: stamp('18:00'), duration: 90 })
+    const meeting = event({ start: stamp('16:00'), end: stamp('17:00') })
+    const check = conflictChecker(entriesOf([records(meeting)]), zone)
+    expect(check(exam, 'x')[0]).toContain('14:30')
+    const slot = check.slot(exam, 'x', Date.parse(stamp('10:00')))!
+    expect(slot.start).toBe(Date.parse(stamp('14:30')))
+    expect(slot.end).toBe(Date.parse(stamp('16:00')))
+    expect(check.slot(exam, 'x', Date.parse(stamp('14:31')))).toBeNull()
+    const reserved = { ...exam, reservedAt: stamp('14:30') }
+    expect(check(reserved, 'x')).toEqual([])
+    expect(activityText(reserved, zone)).toContain('14:30')
+    expect(calendarFile(reserved, '考试')).toContain('DTEND:20261218T080000Z')
+    expect(
+      conflictChecker(entriesOf([records({ ...meeting, status: 'cancelled' })]), zone).slot(
+        exam,
+        'x',
+        0,
+      )?.start,
+    ).toBe(Date.parse(stamp('16:30')))
+    expect(exam.end).toBe(stamp('18:00'))
+  })
   it('灵活考试要求足够长的连续空档，不能拼接多个短间隙或重复扣除重叠会议', () => {
     const exam = event({ kind: 'window', start: stamp('14:00'), end: stamp('18:00'), duration: 90 })
     const meetings = entriesOf([

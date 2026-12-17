@@ -1,3 +1,4 @@
+import { fixedSession } from '@offermaster/domain'
 import { DateTime } from 'luxon'
 import type { Activity } from '@offermaster/contracts'
 import { activityText } from './logic'
@@ -27,6 +28,7 @@ export function calendarFile(item: Activity, company: string) {
   const utc = (date: DateTime) => date.toUTC().toFormat("yyyyMMdd'T'HHmmss'Z'")
   const describe =
     item.kind === 'window' ? activityText(item, item.timezone) + ' · ' + item.timezone : ''
+  item = fixedSession(item)
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',

@@ -1,3 +1,4 @@
+import { DateTime } from 'luxon'
 import { useState } from 'react'
 import { Alert, Button, Checkbox, Input, InputNumber, Segmented, Select, Switch } from 'antd'
 import { AlarmClock, Plus } from 'lucide-react'
@@ -113,11 +114,15 @@ export function ActivityFields({
   user,
   update,
   warnings = [],
+  slot,
+  mode,
 }: {
   form: FormState
   user: Profile
   update: (patch: Partial<FormState>) => void
   warnings?: string[]
+  slot?: { start: number; end: number } | null
+  mode?: 'assessment' | 'interview'
 }) {
   const { kind, timezone, dateOnly } = form
   const windowed = kind === 'window'
@@ -150,7 +155,7 @@ export function ActivityFields({
           <CalendarPicker
             onKeyDown={confirmPicker}
             id={form.id + '-' + field}
-            aria-label={dateLabel}
+            aria-label={mode === 'interview' && field === 'start' ? '后续日期' : dateLabel}
             format="yyyy-MM-dd"
             value={pickerValue(date)}
             placeholder="选择日期"
@@ -161,7 +166,7 @@ export function ActivityFields({
           {!dateOnly && (
             <CalendarPicker.TimePicker
               onKeyDown={confirmPicker}
-              aria-label={label}
+              aria-label={mode === 'interview' && field === 'start' ? '后续时间' : label}
               format="HH:mm"
               needConfirm={false}
               showNow={false}
@@ -197,51 +202,59 @@ export function ActivityFields({
   } catch {
     /* Keep incomplete input editable until submit. */
   }
-  const targetDescription = windowed
-    ? form.duration && !dateOnly
-      ? '最晚开始'
-      : '窗口截止'
-    : kind === 'event'
-      ? '场次开始'
-      : kindLabels[kind]
+  const targetDescription = form.reservedAt
+    ? '预留作答开始'
+    : windowed
+      ? form.duration && !dateOnly
+        ? '最晚开始'
+        : '窗口截止'
+      : kind === 'event'
+        ? '场次开始'
+        : kindLabels[kind]
 
   return (
     <>
-      <Segmented<Activity['kind']>
-        block
-        aria-label="日程类型"
-        value={kind}
-        options={(Object.keys(kindLabels) as Activity['kind'][]).map((value) => ({
-          value,
-          label: kindLabels[value],
-        }))}
-        onChange={(k) =>
-          update({ kind: k, reminders: defaultReminders[k], remindOnOpen: k === 'window' })
-        }
-      />
-      <div className="sc-columns sc-name">
-        <label className="sc-field">
-          日程名称
-          <Input
-            maxLength={200}
-            value={form.title}
-            placeholder={hints[kind]}
-            onChange={(e) => update({ title: e.target.value })}
-          />
-        </label>
-        <label className="sc-field">
-          状态
-          <Select<Activity['status']>
-            aria-label="状态"
-            value={form.status}
-            onChange={(status) => update({ status })}
-            options={Object.entries(statusLabels).map(([value, label]) => ({
-              value: value as Activity['status'],
-              label,
+      {mode !== 'interview' && (
+        <Segmented<Activity['kind']>
+          block
+          aria-label="日程类型"
+          value={kind}
+          options={(Object.keys(kindLabels) as Activity['kind'][])
+            .filter((k) => !mode || k !== 'followup')
+            .map((value) => ({
+              value,
+              label: kindLabels[value],
             }))}
-          />
-        </label>
-      </div>
+          onChange={(k) =>
+            update({ kind: k, reminders: defaultReminders[k], remindOnOpen: k === 'window' })
+          }
+        />
+      )}
+      {!mode && (
+        <div className="sc-columns sc-name">
+          <label className="sc-field">
+            日程名称
+            <Input
+              maxLength={200}
+              value={form.title}
+              placeholder={hints[kind]}
+              onChange={(e) => update({ title: e.target.value })}
+            />
+          </label>
+          <label className="sc-field">
+            状态
+            <Select<Activity['status']>
+              aria-label="状态"
+              value={form.status}
+              onChange={(status) => update({ status })}
+              options={Object.entries(statusLabels).map(([value, label]) => ({
+                value: value as Activity['status'],
+                label,
+              }))}
+            />
+          </label>
+        </div>
+      )}
       <div className="sc-split">
         <div className="sc-tick">
           <Switch
@@ -297,6 +310,23 @@ export function ActivityFields({
       {warnings.map((w, i) => (
         <Alert key={i} type="warning" showIcon title={w} />
       ))}
+      {form.reservedAt ? (
+        <Button type="link" onClick={() => update({ reservedAt: undefined })}>
+          解除作答预留，按窗口提醒
+        </Button>
+      ) : (
+        slot &&
+        form.status === 'pending' && (
+          <Button
+            type="dashed"
+            block
+            onClick={() => update({ reservedAt: new Date(slot.start).toISOString() })}
+          >
+            预留 {DateTime.fromMillis(slot.start, { zone: timezone }).toFormat('M/d HH:mm')} –{' '}
+            {DateTime.fromMillis(slot.end, { zone: timezone }).toFormat('M/d HH:mm')} 作答
+          </Button>
+        )
+      )}
       {form.status === 'pending' ? (
         <>
           <div className="sc-split">

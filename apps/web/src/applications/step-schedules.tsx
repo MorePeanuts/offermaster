@@ -145,7 +145,7 @@ export function useStepSchedules({ app, apps, user, name, stage, step, status }:
         ],
         zone,
       )
-    : () => []
+    : undefined
   const detached = existing.filter(
     (a) => step && a.stepId === step.id && !rows.some((r) => r.form.id === a.id),
   )
@@ -227,7 +227,8 @@ export function useStepSchedules({ app, apps, user, name, stage, step, status }:
                     form={form}
                     user={user}
                     update={(value) => patch(form.id, value)}
-                    warnings={preview ? conflicts(preview, owner) : []}
+                    warnings={preview && conflicts ? conflicts(preview, owner) : []}
+                    slot={preview && conflicts?.slot(preview, owner, Date.now())}
                   />
                   <Button type="link" danger onClick={() => detach(form.id)}>
                     {r.original ? '解除关联' : '移除新日程'}
