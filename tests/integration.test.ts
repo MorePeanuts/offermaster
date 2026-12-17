@@ -68,6 +68,107 @@ describe.skipIf(!url)('HTTP + PostgreSQL + durable reminders', () => {
     outbox.length = 0
   })
 
+  it('previews without writing, commits once and restores linked steps, history and reminders', async () => {
+    const request = browser(),
+      other = browser()
+    await request('/register', { email: 'steps@example.test', password: 'local-password' })
+    await other('/register', { email: 'othersteps@example.test', password: 'local-password' })
+    const now = new Date().toISOString()
+    const step = {
+      id: randomUUID(),
+      name: '一面',
+      stage: '面试 / 沟通',
+      status: 'active',
+      primary: true,
+      recordedAt: now,
+      updatedAt: now,
+      note: '重点复习',
+    }
+    const first: Activity = {
+      id: randomUUID(),
+      title: '视频会话',
+      stepId: step.id,
+      kind: 'event',
+      status: 'pending',
+      start: new Date(Date.now() + 86400000).toISOString(),
+      dateOnly: false,
+      timezone: 'Asia/Shanghai',
+      reminders: [60],
+      note: '',
+      url: '',
+    }
+    const parallel = {
+      ...first,
+      id: randomUUID(),
+      title: '材料',
+      kind: 'deadline',
+      stepId: undefined,
+    }
+    const original = {
+      ...job(),
+      stage: step.stage,
+      step: step.name,
+      steps: [step],
+      activities: [first, parallel],
+    }
+    const app = await request<Application>('/apps', original, 200)
+    const link = '/apps/' + app.id
+    const path = link + '/progress'
+    const next = {
+      ...first,
+      id: randomUUID(),
+      title: '二面',
+      stepId: undefined,
+      start: new Date(Date.now() + 2 * 86400000).toISOString(),
+    }
+    const command = {
+      version: 1,
+      activityId: first.id,
+      stepId: step.id,
+      decision: { kind: 'interview', id: randomUUID(), name: '二面', appointment: next },
+    }
+    const pending = () =>
+      pool.reminder.findMany({ where: { status: 'pending' }, orderBy: { activityId: 'asc' } })
+    const initial = await pending()
+    expect(initial).toHaveLength(2)
+    for (const url of [path, path + '/preview']) {
+      await other(url, command, 404)
+      await request(url, { ...command, stepId: randomUUID() }, 400)
+      await request(url, { ...command, activityId: randomUUID() }, 400)
+    }
+    const preview = await request<{ draft: Application; nextAction: string }>(
+      path + '/preview',
+      command,
+      200,
+    )
+    expect(preview.draft.activities[2].stepId).toBe(command.decision.id)
+    expect(preview.nextAction).toBe('待处理任务')
+    expect(await pending()).toEqual(initial)
+    expect(await pool.history.count()).toBe(1)
+    const results = await Promise.all([
+      request<number>(path, command, [200, 409]),
+      request<number>(path, command, [200, 409]),
+    ])
+    expect(results.sort()).toEqual([200, 409])
+    await request(path + '/preview', command, 409)
+    const updated = (await request<Workspace>('/workspace')).apps[0]
+    expect(updated.steps.map((s) => s.status)).toEqual(['passed', 'active'])
+    expect(updated.activities).toEqual(preview.draft.activities)
+    expect(await pool.history.count()).toBe(2)
+    const jobs = await pending()
+    expect(jobs.map((j) => j.activityId).sort()).toEqual([parallel.id, next.id].sort())
+    expect(jobs.find((j) => j.activityId === parallel.id)).toEqual(
+      initial.find((j) => j.activityId === parallel.id),
+    )
+    await request(link, { version: 2, draft: original, label: '恢复一面' }, 200, 'PUT')
+    expect((await pending()).map((j) => j.activityId).sort()).toEqual(
+      [first.id, parallel.id].sort(),
+    )
+    expect((await request<Workspace>('/workspace')).apps[0].steps).toEqual([step])
+    await request(link, { version: 3 }, 204, 'DELETE')
+    expect(await pool.step.count()).toBe(0)
+  })
+
   it('requires authentication, isolates records and rejects cross-site forms', async () => {
     const user = browser(),
       other = browser()

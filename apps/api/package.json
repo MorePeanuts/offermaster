@@ -12,6 +12,7 @@
     "@nestjs/platform-express": "^11.1.0",
     "@nestjs/swagger": "^11.2.0",
     "@offermaster/contracts": "workspace:*",
+    "@offermaster/domain": "workspace:*",
     "@offermaster/db": "workspace:*",
     "@offermaster/integrations": "workspace:*",
     "cookie": "^1.0.2",

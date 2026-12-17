@@ -1,5 +1,12 @@
 import { randomUUID } from 'node:crypto'
-import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common'
+import { nextAction, planProgress, ProgressError, withNamedStep } from '@offermaster/domain'
+import {
+  BadRequestException,
+  ConflictException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common'
 import {
   draftSchema,
   type Application,
@@ -10,6 +17,7 @@ import {
 import {
   createApplication,
   readDraft,
+  syncSteps,
   syncActivities,
   includeActivities,
   syncSchedule,
@@ -35,11 +43,30 @@ function serialize(row: ApplicationRow, draft: Draft): Application {
 
 // Prisma JSON fields require an indexable object, including every nested activity.
 function documentOf(draft: Draft): Prisma.InputJsonObject {
-  return { ...draft, activities: draft.activities.map((activity) => ({ ...activity })) }
+  return {
+    ...draft,
+    steps: draft.steps.map((step) => ({ ...step })),
+    activities: draft.activities.map((activity) => ({ ...activity })),
+  }
 }
 
 const bulkOptions = { timeout: 60_000 }
 const stale = () => new ConflictException('申请已更新，请刷新后重试')
+
+function review(app: Application, input: InputOf<'Progress'>, now: Date) {
+  if (app.version !== input.version) throw stale()
+  try {
+    const plan = planProgress(app, input, now.toISOString())
+    return {
+      ...plan,
+      version: app.version,
+      nextAction: nextAction({ ...plan.draft, updatedAt: now.toISOString() }, now.getTime()),
+    }
+  } catch (error) {
+    if (error instanceof ProgressError) throw new BadRequestException(error.message)
+    throw error
+  }
+}
 
 @Injectable()
 export class ApplicationsService {
@@ -106,7 +133,11 @@ export class ApplicationsService {
       id,
       at: at.toISOString(),
       label,
-      snapshot: draftSchema.parse(snapshot),
+      snapshot: withNamedStep(
+        draftSchema.parse({ steps: [], ...(snapshot as object) }),
+        at.toISOString(),
+        id,
+      ),
       version,
     }))
   }
@@ -134,6 +165,7 @@ export class ApplicationsService {
   }
 
   private async insert(tx: Transaction, ownerId: string, draft: Draft, importId?: string) {
+    draft = draftSchema.parse(withNamedStep(draft, new Date().toISOString(), randomUUID()))
     const row = await tx.application.create({
       data: createApplication(ownerId, draft, importId),
     })
@@ -144,26 +176,52 @@ export class ApplicationsService {
     return this.db.$transaction((tx) => this.insert(tx, ownerId, draft))
   }
 
-  private async edit(tx: Transaction, ownerId: string, id: string, input: InputOf<'Edit'>) {
+  async preview(ownerId: string, id: string, input: InputOf<'Progress'>) {
+    const row = await this.db.application.findUnique({
+      include: includeActivities,
+      where: { ownerId_id: { ownerId, id } },
+    })
+    if (!row) throw new NotFoundException('申请不存在')
+    return review(serialize(row, readDraft(row)), input, new Date())
+  }
+
+  private async edit(
+    tx: Transaction,
+    ownerId: string,
+    id: string,
+    input: InputOf<'Edit'> | InputOf<'Progress'>,
+  ) {
     const previous = await tx.application.findUnique({
       include: includeActivities,
       where: { ownerId_id: { ownerId, id } },
     })
     if (!previous) throw new NotFoundException('申请不存在')
     if (previous.version !== input.version) throw stale()
+    const before = readDraft(previous)
+    const now = new Date()
+    let draft: Draft
+    let label: string
+    if ('decision' in input) {
+      const plan = review(serialize(previous, before), input, now)
+      draft = plan.draft
+      label = plan.changes.join(' · ').slice(0, 200)
+    } else {
+      draft = draftSchema.parse(withNamedStep(input.draft, now.toISOString(), randomUUID()))
+      label = input.label
+    }
+    const { activities, steps, ...fields } = draft
     // Compare-and-swap inside the UPDATE, so an edit racing this read cannot be overwritten.
-    const { activities, ...fields } = input.draft
     const [updated] = await tx.application.updateManyAndReturn({
       where: { ownerId, id, version: input.version },
-      data: { ...fields, version: { increment: 1 }, updatedAt: new Date() },
+      data: { ...fields, version: { increment: 1 }, updatedAt: now },
     })
     if (!updated) throw stale()
-    const before = readDraft(previous)
+    await syncSteps(tx, ownerId, id, before.steps, steps)
     await syncActivities(tx, ownerId, id, before.activities, activities)
-    return this.record(tx, updated, input.draft, input.label, before)
+    return this.record(tx, updated, draft, label, before)
   }
 
-  update(ownerId: string, id: string, input: InputOf<'Edit'>) {
+  update(ownerId: string, id: string, input: InputOf<'Edit'> | InputOf<'Progress'>) {
     return this.db.$transaction((tx) => this.edit(tx, ownerId, id, input))
   }
 

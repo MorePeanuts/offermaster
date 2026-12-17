@@ -51,7 +51,8 @@ export function dateSpan(a: Activity, zone: string): [string, string] {
 }
 
 /** Parse appointments once per workspace change, rather than re-parsing all timestamps for each row. */
-export function conflictChecker(entries: Entry[], zone: string) {
+type ConflictEntry = { app: Pick<Application, 'id' | 'company'>; item: Activity }
+export function conflictChecker(entries: ConflictEntry[], zone: string) {
   const events = entries
     .filter(({ item }) => item.status === 'pending' && item.kind === 'event')
     .map(({ app, item }) => ({
@@ -65,7 +66,7 @@ export function conflictChecker(entries: Entry[], zone: string) {
   return (item: Activity, owner: string) => {
     const warnings: string[] = []
     if (item.status !== 'pending' || !['event', 'window'].includes(item.kind)) return warnings
-    const same = (e: Entry) => e.item.id === item.id && owner === e.app.id
+    const same = (e: ConflictEntry) => e.item.id === item.id && owner === e.app.id
     const start = Date.parse(item.start)
     const end = item.end ? Date.parse(item.end) : Infinity
     if (item.kind === 'window') {

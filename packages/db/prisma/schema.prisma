@@ -55,6 +55,7 @@ model Application {
   notes      String
   tags       String[]
   extra      Json
+  steps      Step[]
   activities Activity[]
   importId   String?    @map("import_id") @db.Uuid
   createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz
@@ -103,7 +104,28 @@ model Reminder {
   @@map("reminders")
 }
 
+model Step {
+  ownerId     String      @map("owner_id") @db.Uuid
+  appId       String      @map("app_id") @db.Uuid
+  id          String      @db.Uuid
+  position    Int
+  stage       String
+  name        String
+  status      String
+  primary     Boolean     @map("is_primary")
+  recordedAt  DateTime    @map("recorded_at") @db.Timestamptz
+  updatedAt   DateTime    @map("updated_at") @db.Timestamptz
+  note        String
+  application Application @relation(fields: [ownerId, appId], references: [ownerId, id], onDelete: Cascade, onUpdate: NoAction)
+  activities  Activity[]
+
+  @@id([ownerId, appId, id])
+  @@map("steps")
+}
+
 model Activity {
+  stepId       String?     @map("step_id") @db.Uuid
+  step         Step?       @relation(fields: [ownerId, appId, stepId], references: [ownerId, appId, id], onDelete: NoAction, onUpdate: NoAction)
   ownerId      String      @map("owner_id") @db.Uuid
   appId        String      @map("app_id") @db.Uuid
   id           String      @db.Uuid

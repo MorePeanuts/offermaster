@@ -15,6 +15,8 @@ import type { Request } from 'express'
 import { z } from 'zod'
 import {
   activitySchema,
+  stepSchema,
+  progressSchema,
   batchSchema,
   credentialsSchema,
   deleteSchema,
@@ -39,6 +41,7 @@ const inputs = {
   Settings: settingsSchema,
   Draft: draftSchema,
   Edit: editSchema,
+  Progress: progressSchema,
   Batch: batchSchema,
   Delete: deleteSchema,
   Import: importSchema,
@@ -46,7 +49,7 @@ const inputs = {
   Read: readSchema,
 }
 
-const application = draftSchema.extend({
+const application = draftSchema.safeExtend({
   id: z.uuid(),
   version: z.int().positive(),
   createdAt: z.iso.datetime(),
@@ -81,6 +84,12 @@ const workspace = z.object({
 }) satisfies z.ZodType<Workspace>
 
 const outputs = {
+  ProgressPreview: z.object({
+    version: z.int().positive(),
+    draft: draftSchema,
+    changes: z.array(z.string()),
+    nextAction: z.string(),
+  }),
   Health: z.object({ ok: z.literal(true) }),
   Workspace: workspace,
   Application: application,
@@ -96,6 +105,7 @@ const contracts = {
   Profile: profile,
   Notice: notice,
   Activity: activitySchema,
+  Step: stepSchema,
   HistoryItem: history,
   Failure: z.object({ message: z.string() }),
 }

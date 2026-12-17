@@ -614,3 +614,88 @@
 .om-saved button {
   padding: 5px 8px;
 }
+
+.om-steps .om-inline {
+  margin-bottom: 4px;
+}
+.om-steps p {
+  white-space: pre-wrap;
+}
+.om-progress {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  overflow-wrap: anywhere;
+  max-height: calc(100dvh - 190px);
+  overflow: auto;
+  padding: 6px 3px;
+}
+.om-decisions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.om-progress-footer {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.om-progress small {
+  color: var(--muted);
+}
+.om-review {
+  display: grid;
+  gap: 5px;
+  background: #f4f7f8;
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: 13px;
+}
+@media (max-width: 460px) {
+  .om-decisions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .om-progress-footer .ant-btn {
+    padding-inline: 9px;
+  }
+}
+
+.om-linked {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.om-linked .sc-context {
+  font-size: 13px;
+}
+.om-linked .sc-context button {
+  margin-inline-start: 6px;
+}
+.om-linked .ant-collapse-title {
+  min-width: 0;
+}
+.om-linked .ant-collapse-header {
+  align-items: center;
+}
+.om-schedule-heading {
+  display: grid;
+  gap: 3px;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.om-linked .sc-fields {
+  display: grid;
+  padding: 0;
+}
+.om-linked .sc-fields .sc-split .sc-zone {
+  min-width: 130px;
+}
+.om-steps .om-inline {
+  gap: 8px;
+}
+.om-steps .om-info {
+  min-width: 80px;
+}

@@ -13,7 +13,7 @@ import {
 import { CSS } from '@dnd-kit/utilities'
 import { ArrowRightLeft, CalendarClock, CalendarPlus, Plus } from 'lucide-react'
 import { stages, type Application, type Stage } from '@offermaster/contracts'
-import { targetMs } from '@offermaster/domain'
+import { nextAction, targetMs } from '@offermaster/domain'
 import type { BoardProps } from '../props'
 import { activityText } from '../schedule/logic'
 import { move, statuses, upcoming } from './logic'
@@ -27,12 +27,22 @@ export function Avatar({ name }: { name: string }) {
   )
 }
 
-export function NextAction({ app, zone }: { app: Application; zone: string }) {
+export function NextAction({
+  app,
+  zone,
+  card,
+}: {
+  app: Application
+  zone: string
+  card?: boolean
+}) {
   const [next, ...more] = upcoming(app)
   if (!next)
     return (
       <span className="om-toned">
-        {app.status === 'closed' ? app.result || '已结束' : app.waiting || '暂无日程'}
+        {app.status === 'closed'
+          ? app.result || '已结束'
+          : (card && nextAction(app, Date.now())) || '暂无日程'}
       </span>
     )
   const when = activityText(next, zone)
@@ -172,6 +182,7 @@ interface TicketProps extends Pick<Props, 'user' | 'show' | 'editActivity'> {
 
 function Ticket({ app: a, user, moving, changeStage, editActivity, show }: TicketProps) {
   const closed = a.status === 'closed'
+  const waiting = nextAction(a, Date.now())
   const hasNext = a.activities.some((act) => act.status === 'pending')
   // Only the card body starts a drag. The action row remains keyboard- and touch-operable.
   const { listeners, setNodeRef, setActivatorNodeRef, isDragging, transform } = useDraggable({
@@ -210,7 +221,7 @@ function Ticket({ app: a, user, moving, changeStage, editActivity, show }: Ticke
                 {a.step}
               </Tag>
             )}
-            {hasNext && a.waiting && <Tag variant="filled">{a.waiting}</Tag>}
+            {hasNext && waiting && <Tag variant="filled">{waiting}</Tag>}
           </span>
         </Button>
         <div className="om-card-actions">
@@ -220,7 +231,7 @@ function Ticket({ app: a, user, moving, changeStage, editActivity, show }: Ticke
             title={hasNext || closed ? '查看申请' : '添加日程'}
           >
             {hasNext ? <CalendarClock size={14} /> : !closed && <CalendarPlus size={14} />}
-            <NextAction app={a} zone={user.timezone} />
+            <NextAction card app={a} zone={user.timezone} />
           </Button>
           {!closed && (
             <Dropdown

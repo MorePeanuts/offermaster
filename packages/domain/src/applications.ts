@@ -48,12 +48,20 @@ export function stepOptions(apps: Application[], draft: Draft) {
 }
 
 export function move(app: Application, stage: Stage): Application {
-  return app.stage === stage ? app : { ...app, stage, step: '' }
+  return app.stage === stage
+    ? app
+    : {
+        ...app,
+        stage,
+        step: '',
+        steps: app.steps.map((s) => (s.primary ? { ...s, primary: false } : s)),
+      }
 }
 
 export function followUp(app: Application, day: string, timezone: string): Application {
   const entry: Activity = {
     id: crypto.randomUUID(),
+    stepId: app.steps.find((s) => s.primary)?.id,
     title: '跟进申请进展',
     kind: 'followup',
     start: day,

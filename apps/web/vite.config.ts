@@ -13,6 +13,7 @@ export default defineConfig({
           if (/\/(luxon|zod|papaparse)\//.test(id)) return 'parsing'
           // Keep locale hooks with their components. Only split translation dictionaries.
           if (/\/antd\/es\/.*locale\/\w{2}_\w{2}\.js$/.test(id)) return 'locale'
+          if (/\/antd\/es\/(timeline|steps|calendar)\//.test(id)) return 'views'
           if (/\/antd\//.test(id)) return 'antd'
           if (/\/@rc-component\/(picker|table)\//.test(id)) return 'data-controls'
           return 'components'

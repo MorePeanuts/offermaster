@@ -1,5 +1,5 @@
 import type { Application, Draft } from '@offermaster/contracts'
-import { targetMs } from '@offermaster/domain'
+import { nextAction, targetMs } from '@offermaster/domain'
 export { stepOptions, move, followUp, closeDraft, upcoming } from '@offermaster/domain'
 import { DateTime } from 'luxon'
 
@@ -31,7 +31,7 @@ export function filterApps(apps: Application[], f: Filter, timezone = 'UTC') {
     if (f.plan && a.plan !== f.plan) return false
     if (f.type && a.type !== f.type) return false
     if (f.stage && a.stage !== f.stage) return false
-    if (f.waiting && a.waiting !== f.waiting) return false
+    if (f.waiting && nextAction(a, now.toMillis()) !== f.waiting) return false
     if (f.time === 'idle' && Date.parse(a.updatedAt) > idleBefore) return false
     if (
       f.time === 'week' &&
@@ -49,7 +49,8 @@ export function filterApps(apps: Application[], f: Filter, timezone = 'UTC') {
       a.plan,
       a.stage,
       a.step,
-      a.waiting,
+      nextAction(a, now.toMillis()),
+      ...a.steps.map((s) => s.name),
       a.result,
       a.type,
       a.city,
@@ -99,6 +100,7 @@ export const fieldLabels: Record<keyof Draft, string> = {
   plan: '计划',
   stage: '阶段',
   step: '环节',
+  steps: '环节记录',
   status: '状态',
   result: '结果',
   waiting: '下一步',

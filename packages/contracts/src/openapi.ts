@@ -192,6 +192,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/apps/{id}/progress/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["previewProgress"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/apps/{id}/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["advanceApplication"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/apps/{id}/history": {
         parameters: {
             query?: never;
@@ -282,6 +314,7 @@ export interface components {
             /** @enum {string} */
             stage: "意向" | "已提交" | "测评 / 材料" | "面试 / 沟通" | "录用 / 决策";
             step: string;
+            steps: components["schemas"]["Step"][];
             /** @enum {string} */
             status: "active" | "paused" | "closed";
             result: string;
@@ -301,6 +334,48 @@ export interface components {
             version: number;
             draft: components["schemas"]["Draft"];
             label: string;
+        };
+        Progress: {
+            version: number;
+            /** Format: uuid */
+            activityId?: string;
+            editedActivity?: components["schemas"]["Activity"];
+            cancelFollowUps?: string[];
+            /** Format: uuid */
+            stepId?: string;
+            resetWaiting?: boolean;
+            decision: {
+                /** @constant */
+                kind: "only";
+            } | {
+                /** @constant */
+                kind: "wait";
+                /** Format: uuid */
+                newId?: string;
+                followUp?: components["schemas"]["Activity"];
+            } | {
+                /** @constant */
+                kind: "task";
+                task: components["schemas"]["Activity"];
+            } | {
+                /** @constant */
+                kind: "interview";
+                /** Format: uuid */
+                id: string;
+                name: string;
+                appointment?: components["schemas"]["Activity"];
+            } | {
+                /** @constant */
+                kind: "offer";
+                /** Format: uuid */
+                id: string;
+            } | {
+                /** @constant */
+                kind: "close";
+                /** @enum {string} */
+                result: "未通过" | "主动退出";
+                cancel: string[];
+            };
         };
         Batch: {
             items: {
@@ -325,6 +400,12 @@ export interface components {
             /** Format: uuid */
             id?: string;
         };
+        ProgressPreview: {
+            version: number;
+            draft: components["schemas"]["Draft"];
+            changes: string[];
+            nextAction: string;
+        };
         Health: {
             /** @constant */
             ok: true;
@@ -345,6 +426,7 @@ export interface components {
             /** @enum {string} */
             stage: "意向" | "已提交" | "测评 / 材料" | "面试 / 沟通" | "录用 / 决策";
             step: string;
+            steps: components["schemas"]["Step"][];
             /** @enum {string} */
             status: "active" | "paused" | "closed";
             result: string;
@@ -398,6 +480,8 @@ export interface components {
         Activity: {
             /** Format: uuid */
             id: string;
+            /** Format: uuid */
+            stepId?: string;
             title: string;
             /** @enum {string} */
             kind: "event" | "window" | "deadline" | "followup";
@@ -412,6 +496,21 @@ export interface components {
             status: "pending" | "done" | "cancelled";
             note: string;
             url: "" | string;
+        };
+        Step: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @enum {string} */
+            stage: "意向" | "已提交" | "测评 / 材料" | "面试 / 沟通" | "录用 / 决策";
+            /** @enum {string} */
+            status: "active" | "waiting" | "done" | "passed" | "failed" | "cancelled";
+            primary: boolean;
+            /** Format: date-time */
+            recordedAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            note: string;
         };
         HistoryItem: {
             /** Format: uuid */
@@ -816,6 +915,74 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    previewProgress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Progress"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProgressPreview"];
+                };
+            };
+            /** @description 请求失败 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    advanceApplication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Progress"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Application"];
+                };
             };
             /** @description 请求失败 */
             default: {

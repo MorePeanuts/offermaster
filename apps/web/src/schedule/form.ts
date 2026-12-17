@@ -10,7 +10,7 @@ export const defaultReminders: Record<Kind, number[]> = {
   followup: [0],
 }
 
-interface FormState extends Omit<Activity, 'duration' | 'end'> {
+export interface FormState extends Omit<Activity, 'duration' | 'end'> {
   end: string
   duration: string
   startOffset?: number

@@ -1,3 +1,5 @@
+import { useStepSchedules } from './step-schedules'
+import { withNamedStep, primaryStep, changeFocus, nextAction } from '@offermaster/domain'
 import { Alert, Button, Collapse, Input, Select } from 'antd'
 import { options, Suggestions } from '../controls'
 import { useState } from 'react'
@@ -8,12 +10,15 @@ import {
   type Application,
   type Draft,
   type JobType,
+  type Profile,
   type Stage,
 } from '@offermaster/contracts'
 import { ExtraFields, validateFields, type FieldPair } from './fields'
 import { safeLink, stepOptions, waitingChoices } from './logic'
 
 interface Props {
+  user: Profile
+  base?: Application
   apps: Application[]
   initial: Partial<Draft>
   creating: boolean
@@ -22,7 +27,7 @@ interface Props {
   cancel: () => void
 }
 
-export function Editor({ apps, initial, creating, busy, submit, cancel }: Props) {
+export function Editor({ apps, user, base, initial, creating, busy, submit, cancel }: Props) {
   const [d, setDraft] = useState<Draft>(() => ({ ...emptyDraft(), ...initial }))
   const [fields, setFields] = useState<FieldPair[]>(() => Object.entries(d.extra))
   const [tags, setTags] = useState(d.tags.join('，'))
@@ -30,20 +35,33 @@ export function Editor({ apps, initial, creating, busy, submit, cancel }: Props)
   const project = d.type === '项目申请'
   const plans = [...new Set(apps.map((a) => a.plan).filter(Boolean))]
   const steps = stepOptions(apps, d)
+  const [newId] = useState(() => crypto.randomUUID())
+  const schedules = useStepSchedules({
+    apps,
+    user,
+    app: base,
+    step: base && primaryStep(base),
+    name: d.step,
+    stage: d.stage,
+  })
 
   function set<K extends keyof Draft>(key: K, value: Draft[K]) {
     setDraft({ ...d, [key]: value })
   }
 
-  function save() {
+  function save(element: HTMLFormElement) {
     if (!d.company.trim()) return setError('请填写公司、机构或申请名称')
     if (d.url.trim() && !safeLink(d.url.trim()))
       return setError('投递链接需要以 https:// 或 http:// 开头，且不能包含账号和密码')
     const invalid = validateFields(fields)
     if (invalid) return setError(invalid)
     setError('')
+    const draft = withNamedStep(changeFocus(d, d.stage, d.step), new Date().toISOString(), newId)
+    const activities = schedules.collect(element, primaryStep(draft)?.id)
+    if (!activities) return
     submit({
-      ...d,
+      ...draft,
+      activities,
       company: d.company.trim(),
       role: d.role.trim(),
       step: d.step.trim(),
@@ -69,7 +87,7 @@ export function Editor({ apps, initial, creating, busy, submit, cancel }: Props)
       className="om-editor"
       onSubmit={(e) => {
         e.preventDefault()
-        save()
+        save(e.currentTarget)
       }}
     >
       <div className="om-form-grid">
@@ -131,6 +149,11 @@ export function Editor({ apps, initial, creating, busy, submit, cancel }: Props)
             onChange={(v) => set('step', v)}
           />
         </label>
+        {!creating && (initial.step !== d.step || initial.stage !== d.stage) && (
+          <small className="om-wide">
+            更换环节会保留原记录。修改原环节名称请在申请详情中选择「修改」。
+          </small>
+        )}
         {steps.length > 0 && (
           <div className="om-wide om-chips">
             {steps.map((s) => (
@@ -149,16 +172,20 @@ export function Editor({ apps, initial, creating, busy, submit, cancel }: Props)
           </div>
         )}
         <label className="om-wide">
-          下一步
+          下一步（留空时自动推导）
           <Suggestions
             label="下一步"
             value={d.waiting}
-            placeholder="例如 等待反馈"
+            placeholder={
+              nextAction({ ...changeFocus(d, d.stage, d.step), waiting: '' }, Date.now()) ||
+              '例如 等待反馈'
+            }
             choices={waitingChoices}
             onChange={(v) => set('waiting', v)}
           />
         </label>
       </div>
+      {schedules.fields}
       <Collapse
         className="om-more"
         ghost
@@ -230,6 +257,7 @@ export function Editor({ apps, initial, creating, busy, submit, cancel }: Props)
         />
       </label>
       <div className="om-submit">
+        {schedules.error}
         {error && <Alert type="error" showIcon title={error} />}
         <Button htmlType="button" disabled={busy} onClick={cancel}>
           取消

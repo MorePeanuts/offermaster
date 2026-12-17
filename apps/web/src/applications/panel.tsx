@@ -1,3 +1,6 @@
+import { DeleteStep, StepEditor, StepTimeline } from './steps'
+import { ProgressDialog } from './progress'
+import { nextAction, stepLabels } from '@offermaster/domain'
 import {
   Alert,
   Button,
@@ -24,7 +27,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { DateTime } from 'luxon'
-import type { Application, Draft, HistoryItem } from '@offermaster/contracts'
+import type { Activity, Step, Application, Draft, HistoryItem } from '@offermaster/contracts'
 import type { BoardProps } from '../props'
 import { activityText, statusLabels } from '../schedule/logic'
 import { closeDraft, fieldLabels, results, safeLink, statuses, upcoming } from './logic'
@@ -40,12 +43,16 @@ interface Props extends BoardProps {
 
 type Mode =
   | { kind: 'view' }
+  | { kind: 'removeStep'; base: Application; step: Step }
+  | { kind: 'step'; base: Application; step?: Step }
   | { kind: 'edit'; base?: Application }
   | { kind: 'finish' | 'delete'; base: Application }
   | { kind: 'restore'; base: Application; entry: HistoryItem }
 
 const titles = {
   view: '申请详情',
+  step: '管理环节',
+  removeStep: '删除环节',
   edit: '编辑申请',
   finish: '结束申请',
   delete: '永久删除',
@@ -137,6 +144,8 @@ export function ApplicationPanel(props: Props) {
         {error && <Alert showIcon type="error" className="om-error" title={error} />}
         {mode.kind === 'edit' && (
           <Editor
+            user={user}
+            base={mode.base}
             apps={apps}
             initial={mode.base || initial}
             creating={!mode.base}
@@ -152,6 +161,27 @@ export function ApplicationPanel(props: Props) {
             go={go}
             busy={busy}
             apply={(d, label) => void apply(d, label)}
+          />
+        )}
+        {mode.kind === 'removeStep' && (
+          <DeleteStep
+            app={mode.base}
+            step={mode.step}
+            zone={user.timezone}
+            submit={apply}
+            cancel={back}
+            busy={busy}
+          />
+        )}
+        {mode.kind === 'step' && (
+          <StepEditor
+            user={user}
+            app={mode.base}
+            step={mode.step}
+            apps={apps}
+            submit={apply}
+            cancel={back}
+            busy={busy}
           />
         )}
         {mode.kind === 'finish' && (
@@ -209,6 +239,7 @@ export function ApplicationPanel(props: Props) {
 
 function Details({
   app,
+  notify,
   user,
   editActivity,
   go,
@@ -222,6 +253,8 @@ function Details({
 }) {
   const { data: timeline, error } = useHistory(app)
 
+  const [progress, setProgress] = useState<{ app: Application; item?: Activity }>()
+  const next = nextAction(app, Date.now())
   const active = app.status === 'active'
   const closed = app.status === 'closed'
   const ordered = [...upcoming(app), ...app.activities.filter((a) => a.status !== 'pending')]
@@ -250,7 +283,25 @@ function Details({
             {closed && app.result && ' · ' + app.result}
           </Tag>
         </div>
-        {app.waiting && <p>下一步　{app.waiting}</p>}
+        {next && (
+          <div className="om-inline">
+            <span className="om-info">
+              下一步　{next} <small>{app.waiting ? '手动' : '自动'}</small>
+            </span>
+            {app.waiting && (
+              <Button
+                type="link"
+                disabled={busy}
+                onClick={() => apply({ ...app, waiting: '' }, '恢复自动推导下一步')}
+              >
+                恢复自动
+              </Button>
+            )}
+            <Button type="primary" disabled={busy} onClick={() => setProgress({ app })}>
+              推进申请
+            </Button>
+          </div>
+        )}
         <div className="om-inline">
           <Button
             type="link"
@@ -292,22 +343,45 @@ function Details({
           />
         )}
         {ordered.map((a) => (
-          <Button
-            key={a.id}
-            type="text"
-            className="om-agenda"
-            disabled={busy}
-            onClick={() => editActivity(app, a)}
-          >
-            <span className="om-info">
-              {a.title}
-              <small>{activityText(a, user.timezone)}</small>
-            </span>
-            <small>{statusLabels[a.status]}</small>
-            <ChevronRight size={15} />
-          </Button>
+          <div className="om-inline" key={a.id}>
+            <Button
+              type="text"
+              className="om-agenda om-info"
+              disabled={busy}
+              onClick={() => editActivity(app, a)}
+            >
+              <span className="om-info">
+                {a.title}
+                <small>
+                  {activityText(a, user.timezone)}
+                  {a.stepId && ' · ' + app.steps.find((s) => s.id === a.stepId)?.name}
+                </small>
+              </span>
+              <small>{statusLabels[a.status]}</small>
+              <ChevronRight size={15} />
+            </Button>
+            {a.status === 'pending' && (
+              <Button type="link" disabled={busy} onClick={() => setProgress({ app, item: a })}>
+                完成
+              </Button>
+            )}
+          </div>
         ))}
       </section>
+      <StepTimeline
+        app={app}
+        zone={user.timezone}
+        edit={(step) => go({ kind: 'step', base: app, step })}
+        remove={(step) => go({ kind: 'removeStep', base: app, step })}
+      />
+      {progress && (
+        <ProgressDialog
+          {...progress}
+          zone={user.timezone}
+          notify={notify}
+          close={() => setProgress(undefined)}
+        />
+      )}
       <section className="om-section">
         <strong>申请信息</strong>
         <InfoList snapshot={app} />
@@ -408,6 +482,13 @@ function Summary({ snapshot: d, zone }: { snapshot: Draft; zone: string }) {
         {[d.stage, d.step, statuses[d.status], d.result, d.waiting].filter(Boolean).join(' · ')}
       </p>
       <InfoList snapshot={d} />
+      {d.steps.map((s) => (
+        <p key={s.id}>
+          {s.name} · {stepLabels[s.status]}
+          {s.primary ? ' · 主环节' : ''}
+          {s.note && ' · ' + s.note}
+        </p>
+      ))}
       {d.activities.map((a) => (
         <p key={a.id}>
           {activityText(a, zone)} · {a.title} · {statusLabels[a.status]}

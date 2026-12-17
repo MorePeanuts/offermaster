@@ -1,3 +1,4 @@
+import { ProgressDialog } from '../applications/progress'
 import { Avatar, Button, Calendar, Card, Collapse, Empty, Segmented, Tag } from 'antd'
 import luxon from '@rc-component/picker/generate/luxon'
 import { useEffect, useMemo, useState } from 'react'
@@ -63,6 +64,7 @@ export function Schedule(props: ScheduleProps) {
   const { apps, view, editActivity, openApp, newApp, notify, user } = props
   const [tick, setTick] = useState(Date.now)
   const [busy, setBusy] = useState(false)
+  const [progress, setProgress] = useState<Entry>()
   const [day, setDay] = useState('')
   const now = DateTime.fromMillis(tick, { zone: user.timezone }).setLocale('zh-CN')
   const calendar = view === 'calendar'
@@ -78,18 +80,17 @@ export function Schedule(props: ScheduleProps) {
     if (app) editActivity(app, undefined, date)
     else newApp()
   }
-  async function change({ app, item }: Entry, action: 'done' | 'postpone') {
-    const done = action === 'done'
-    const update: Activity = done ? { ...item, status: 'done' } : postpone(item, now)
+  async function delay({ app, item }: Entry) {
+    const update = postpone(item, now)
     setBusy(true)
     try {
-      const label = done ? '完成日程' : '延后跟进'
+      const label = '延后跟进'
       await props.save(
         replaceActivity(app, update),
         app,
         (label + ' · ' + item.title).slice(0, 200),
       )
-      notify(done ? '已完成，后续提醒已停止' : '已延至 ' + activityText(update, user.timezone))
+      notify('已延至 ' + activityText(update, user.timezone))
     } catch (err) {
       notify((err as Error).message)
     } finally {
@@ -157,7 +158,7 @@ export function Schedule(props: ScheduleProps) {
                       type="link"
                       className="sc-link"
                       disabled={busy}
-                      onClick={() => change(entry, 'postpone')}
+                      onClick={() => delay(entry)}
                     >
                       <TimerReset size={14} />
                       延后一天
@@ -181,7 +182,7 @@ export function Schedule(props: ScheduleProps) {
                 type="link"
                 className="sc-link"
                 disabled={busy}
-                onClick={() => change(entry, 'done')}
+                onClick={() => setProgress(entry)}
               >
                 <Check size={15} />
                 完成
@@ -215,6 +216,14 @@ export function Schedule(props: ScheduleProps) {
           {apps.length ? '新增日程' : '创建第一份申请'}
         </Button>
       </div>
+      {progress && (
+        <ProgressDialog
+          {...progress}
+          zone={user.timezone}
+          notify={notify}
+          close={() => setProgress(undefined)}
+        />
+      )}
       {calendar ? (
         <ScheduleCalendar {...context} day={day} select={setDay} />
       ) : (

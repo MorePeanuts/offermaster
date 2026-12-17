@@ -1,3 +1,4 @@
+import { nextAction } from '@offermaster/domain'
 import { Button, Empty, Input, Segmented, Select, Tag } from 'antd'
 import { options } from '../controls'
 import { useEffect, useState } from 'react'
@@ -46,7 +47,7 @@ export function Applications(props: BoardProps) {
   const waiting = [
     ...new Set(
       apps
-        .map((a) => a.waiting)
+        .map((a) => nextAction(a, Date.now()))
         .concat(filter.waiting)
         .filter(Boolean),
     ),

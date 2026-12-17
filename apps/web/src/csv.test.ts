@@ -1,3 +1,4 @@
+import { withNamedStep } from '@offermaster/domain'
 import { describe, it, expect } from 'vitest'
 import { emptyDraft, type Stage } from '@offermaster/contracts'
 import { convert, parseSheet, writeCsv, fingerprint } from './csv'
@@ -48,6 +49,13 @@ describe('表格迁移', () => {
     item.tags = ['校招,春季', 'AI']
     item.notes = '“技术”\n会场 "B"'
     expect(parse(writeCsv([item]))).toEqual([item])
+  })
+  it('保留独立环节、待办归属和自动下一步设置', () => {
+    const [base] = parse('公司,阶段,面试时间\n星屿,二面,2031-08-05 10:00')
+    const id = crypto.randomUUID()
+    const draft = withNamedStep(base, '2026-12-17T08:00:00.000Z', id)
+    draft.activities[0].stepId = id
+    expect(parse(writeCsv([draft]))).toEqual([draft])
   })
   it('阻止在表格中把用户输入解释为公式', () => {
     const csv = writeCsv([{ ...emptyDraft(), company: '=1+1', notes: '  @SUM(B2)' }])

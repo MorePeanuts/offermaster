@@ -59,6 +59,8 @@ export const api = {
   testEmail: () => noContent(client.POST('/api/test-email', { body: {} })),
   settings: (body: Schema['Settings']) => noContent(client.POST('/api/settings', { body })),
   read: (body: Schema['Read']) => noContent(client.POST('/api/read', { body })),
+  progress: (id: string, body: Schema['Progress']): Promise<Application> =>
+    payload(client.POST('/api/apps/{id}/progress', { params: pathParams(id), body })),
   create: (body: Draft): Promise<Application> => payload(client.POST('/api/apps', { body })),
   update: (id: string, body: Schema['Edit']): Promise<Application> =>
     payload(client.PUT('/api/apps/{id}', { params: pathParams(id), body })),

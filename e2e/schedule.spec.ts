@@ -63,6 +63,7 @@ test('从日历安排二面，改期后只保留一场，工作台完成状态�
   expect(ics).toContain('DTSTART:' + newTime.toFormat("yyyyMMdd'T'HHmmss'Z'"))
   await button('取消').click()
   await button('完成').click()
+  await button('仅完成日程').click()
   await expect(button('数据分析二面')).toHaveCount(0)
   await page.reload()
   await page.getByRole('menuitem', { name: '工作台', exact: true }).click()

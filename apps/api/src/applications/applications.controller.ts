@@ -46,6 +46,30 @@ export class ApplicationsController {
     return this.applications.update(user.ownerId, id, input)
   }
 
+  @Post('apps/:id/progress/preview')
+  @HttpCode(200)
+  @idParam
+  @Output('ProgressPreview')
+  previewProgress(
+    @CurrentUser() user: Identity,
+    @Param('id', idPipe) id: string,
+    @Input('Progress') input: InputOf<'Progress'>,
+  ) {
+    return this.applications.preview(user.ownerId, id, input)
+  }
+
+  @Post('apps/:id/progress')
+  @HttpCode(200)
+  @idParam
+  @Output('Application')
+  advanceApplication(
+    @CurrentUser() user: Identity,
+    @Param('id', idPipe) id: string,
+    @Input('Progress') input: InputOf<'Progress'>,
+  ) {
+    return this.applications.update(user.ownerId, id, input)
+  }
+
   @Delete('apps/:id')
   @idParam
   @HttpCode(204)

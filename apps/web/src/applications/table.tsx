@@ -1,3 +1,4 @@
+import { changeFocus, nextAction } from '@offermaster/domain'
 import { Button, Checkbox, Input, Popover, Select, Table, type TableColumnsType } from 'antd'
 import { CalendarPicker, confirmPicker, options, pickerValue } from '../controls'
 import { useState } from 'react'
@@ -48,7 +49,9 @@ export function ApplicationTable({ apps, user, save, show, batch, notify, emptyT
           ? byUrgency(a, b)
           : k === 'stage'
             ? stages.indexOf(a.stage) - stages.indexOf(b.stage)
-            : a[k].localeCompare(b[k], 'zh-CN'),
+            : k === 'waiting'
+              ? nextAction(a, Date.now()).localeCompare(nextAction(b, Date.now()), 'zh-CN')
+              : a[k].localeCompare(b[k], 'zh-CN'),
       render: (_, app) =>
         k === 'company' ? (
           <Button type="link" className="om-company" onClick={() => show(app)} title={app.company}>
@@ -112,7 +115,15 @@ export function ApplicationTable({ apps, user, save, show, batch, notify, emptyT
       <EditableCell
         app={a}
         column={k}
-        submit={(base, value) => update(base, { ...base, [k]: value }, k)}
+        submit={(base, value) =>
+          update(
+            base,
+            k === 'step'
+              ? changeFocus(base, base.stage, value)
+              : { ...base, [k]: k === 'waiting' ? value.trim() : value },
+            k,
+          )
+        }
       />
     )
   }
@@ -190,11 +201,20 @@ function EditableCell({
       size="small"
       variant="borderless"
       aria-label={app.company + ' ' + fieldLabels[column]}
-      title={app[column]}
-      value={edit?.value ?? app[column]}
-      placeholder="—"
+      value={edit?.value ?? (column === 'waiting' ? nextAction(app, Date.now()) : app[column])}
+      placeholder={column === 'waiting' ? nextAction(app, Date.now()) || '—' : '—'}
+      title={
+        column === 'waiting'
+          ? app.waiting
+            ? '手动设置，清空后恢复自动推导'
+            : '自动推导，输入可覆盖'
+          : app[column]
+      }
       maxLength={multiline ? 20000 : 500}
-      readOnly={saving}
+      readOnly={saving || (app.status === 'closed' && (column === 'waiting' || column === 'step'))}
+      onFocus={(e) => {
+        if (column === 'waiting' && !app.waiting) e.currentTarget.select()
+      }}
       onChange={(e) => setEdit({ base: edit?.base || app, value: e.target.value })}
       onKeyDown={(e) => {
         if (e.nativeEvent.isComposing) return

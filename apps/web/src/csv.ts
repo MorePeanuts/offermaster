@@ -163,6 +163,7 @@ export function convert(
     })
   }
   obj.activities = activities
+  if (fields.steps) obj.steps = parseCollection(fields.steps, true)
   const result = draftSchema.safeParse(obj)
   if (!result.success) {
     const field = result.error.issues[0].path[0] as Column
@@ -182,7 +183,7 @@ function parseCollection(value: string, array: boolean) {
   } catch {
     /* reported beside the source row */
   }
-  throw new Error('标签、补充信息或日程的 JSON 格式有误')
+  throw new Error('标签、补充信息、环节记录或日程的 JSON 格式有误')
 }
 
 export function fingerprint(d: Draft) {

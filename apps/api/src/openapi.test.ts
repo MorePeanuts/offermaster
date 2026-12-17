@@ -29,6 +29,8 @@ describe('跨端 HTTP 契约', () => {
       ['get', 'workspace', null, 'Workspace'],
       ['post', 'read', 'Read', null],
       ['post', 'apps', 'Draft', 'Application'],
+      ['post', 'apps/{id}/progress/preview', 'Progress', 'ProgressPreview'],
+      ['post', 'apps/{id}/progress', 'Progress', 'Application'],
       ['put', 'apps/{id}', 'Edit', 'Application'],
       ['delete', 'apps/{id}', 'Delete', null],
       ['get', 'apps/{id}/history', null, 'History'],
@@ -86,7 +88,7 @@ describe('跨端 HTTP 契约', () => {
       },
     })
     expect(schemas?.Draft).toMatchObject({
-      properties: { activities: { items: link('Activity') } },
+      properties: { activities: { items: link('Activity') }, steps: { items: link('Step') } },
     })
     expect(schemas?.Application).toMatchObject({
       properties: { activities: { items: link('Activity') }, version: { type: 'integer' } },

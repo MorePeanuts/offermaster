@@ -3,7 +3,20 @@ export type Stage = (typeof stages)[number]
 export const types = ['校招', '社招', '实习', '项目申请', '自定义'] as const
 export type JobType = (typeof types)[number]
 
+export const stepStatuses = ['active', 'waiting', 'done', 'passed', 'failed', 'cancelled'] as const
+export interface Step {
+  id: string
+  name: string
+  stage: Stage
+  status: (typeof stepStatuses)[number]
+  primary: boolean
+  recordedAt: string
+  updatedAt: string
+  note: string
+}
+
 export interface Activity {
+  stepId?: string
   id: string // crypto.randomUUID()
   title: string
   kind: 'event' | 'window' | 'deadline' | 'followup'
@@ -24,7 +37,8 @@ export interface Draft {
   type: JobType
   plan: string
   stage: Stage
-  step: string
+  step: string // display name of the primary step, also accepted from legacy imports
+  steps: Step[]
   status: 'active' | 'paused' | 'closed'
   result: string
   waiting: string
@@ -51,6 +65,7 @@ export const emptyDraft = (): Draft => ({
   plan: '',
   stage: '意向',
   step: '',
+  steps: [],
   status: 'active',
   result: '',
   waiting: '',
